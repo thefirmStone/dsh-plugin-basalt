@@ -1,0 +1,18 @@
+node_modules/
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# Model packs and the Basalt runtime are machine-local: multi-GB weights and a
+# prebuilt engine binary. They are downloaded, never committed.
+models/
+dl/
+app/
+*.basalt
+*.gguf
+
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.local

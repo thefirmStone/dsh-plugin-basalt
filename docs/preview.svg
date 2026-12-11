@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="A Basalt status card showing a 16 GB card, a VRAM and RAM expert split, and a table of models that fit">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#20262c"/>
+      <stop offset="1" stop-color="#14181c"/>
+    </linearGradient>
+    <linearGradient id="vram" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3fb950"/>
+      <stop offset="1" stop-color="#2ea043"/>
+    </linearGradient>
+    <linearGradient id="ram" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#58a6ff"/>
+      <stop offset="1" stop-color="#388bfd"/>
+    </linearGradient>
+    <linearGradient id="rock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5b6670"/>
+      <stop offset="1" stop-color="#2b3238"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#f0883e"/>
+      <stop offset="1" stop-color="#ffd166"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="300" rx="10" fill="url(#bg)"/>
+
+  <!-- panel: server state -->
+  <rect x="32" y="30" width="380" height="96" rx="8" fill="#1b2127" stroke="#2d353d"/>
+
+  <!-- icon: three basalt columns -->
+  <g transform="translate(46,44) scale(0.52)">
+    <rect x="7" y="26" width="14" height="34" rx="2" fill="url(#rock)"/>
+    <rect x="25" y="12" width="14" height="48" rx="2" fill="url(#rock)"/>
+    <rect x="43" y="30" width="14" height="30" rx="2" fill="url(#rock)"/>
+    <rect x="25" y="12" width="14" height="4" rx="1" fill="url(#glow)"/>
+    <rect x="7" y="26" width="14" height="3" rx="1" fill="url(#glow)" opacity=".8"/>
+    <rect x="43" y="30" width="14" height="3" rx="1" fill="url(#glow)" opacity=".8"/>
+  </g>
+
+  <!-- status dot and reachable pill -->
+  <circle cx="106" cy="52" r="4" fill="#3fb950"/>
+  <rect x="116" y="45" width="76" height="15" rx="7.5" fill="none" stroke="#3fb950" stroke-opacity=".6"/>
+  <circle cx="126" cy="52.5" r="2.6" fill="#3fb950"/>
+  <rect x="133" y="50" width="50" height="4" rx="2" fill="#6e7b88"/>
+
+  <!-- metric cells -->
+  <g fill="#6e7b88">
+    <rect x="46" y="72" width="46" height="4" rx="2"/>
+    <rect x="150" y="72" width="38" height="4" rx="2"/>
+    <rect x="246" y="72" width="44" height="4" rx="2"/>
+    <rect x="340" y="72" width="34" height="4" rx="2"/>
+  </g>
+  <g fill="#c9d4de">
+    <rect x="46" y="86" width="72" height="7" rx="3.5"/>
+    <rect x="150" y="86" width="52" height="7" rx="3.5"/>
+    <rect x="246" y="86" width="66" height="7" rx="3.5"/>
+    <rect x="340" y="86" width="44" height="7" rx="3.5"/>
+  </g>
+
+  <!-- expert split bar: VRAM green, RAM blue -->
+  <rect x="46" y="106" width="352" height="7" rx="3.5" fill="#2d353d"/>
+  <rect x="46" y="106" width="176" height="7" rx="3.5" fill="url(#vram)"/>
+  <rect x="222" y="106" width="152" height="7" rx="3.5" fill="url(#ram)"/>
+
+  <!-- panel: this machine -->
+  <rect x="32" y="140" width="380" height="62" rx="8" fill="#1b2127" stroke="#2d353d"/>
+  <rect x="46" y="154" width="54" height="4" rx="2" fill="#6e7b88"/>
+  <rect x="46" y="168" width="96" height="7" rx="3.5" fill="#c9d4de"/>
+  <rect x="46" y="182" width="150" height="4" rx="2" fill="#6e7b88"/>
+
+  <rect x="230" y="154" width="46" height="4" rx="2" fill="#6e7b88"/>
+  <rect x="230" y="168" width="70" height="7" rx="3.5" fill="#c9d4de"/>
+  <rect x="230" y="182" width="120" height="4" rx="2" fill="#6e7b88"/>
+
+  <!-- panel: model table -->
+  <rect x="32" y="216" width="380" height="56" rx="8" fill="#1b2127" stroke="#2d353d"/>
+
+  <!-- table header -->
+  <g fill="#6e7b88">
+    <rect x="46" y="228" width="60" height="4" rx="2"/>
+    <rect x="196" y="228" width="44" height="4" rx="2"/>
+    <rect x="286" y="228" width="36" height="4" rx="2"/>
+  </g>
+  <line x1="46" y1="240" x2="398" y2="240" stroke="#2d353d"/>
+
+  <!-- row 1: fits -->
+  <rect x="46" y="248" width="86" height="6" rx="3" fill="#c9d4de"/>
+  <rect x="196" y="248" width="34" height="6" rx="3" fill="url(#vram)"/>
+  <rect x="286" y="248" width="26" height="6" rx="3" fill="#3fb950"/>
+  <circle cx="366" cy="251" r="3" fill="#3fb950"/>
+
+  <!-- row 2: fits -->
+  <rect x="46" y="260" width="70" height="6" rx="3" fill="#8b98a5"/>
+  <rect x="196" y="260" width="24" height="6" rx="3" fill="url(#ram)"/>
+  <rect x="286" y="260" width="26" height="6" rx="3" fill="#3fb950"/>
+  <circle cx="366" cy="263" r="3" fill="#3fb950"/>
+
+  <!-- right column: context selector and GPU silhouette -->
+  <rect x="432" y="30" width="176" height="96" rx="8" fill="#1b2127" stroke="#2d353d"/>
+  <rect x="448" y="44" width="58" height="4" rx="2" fill="#6e7b88"/>
+  <rect x="448" y="58" width="144" height="22" rx="5" fill="#242c34" stroke="#2d353d"/>
+  <rect x="458" y="67" width="30" height="5" rx="2.5" fill="#c9d4de"/>
+  <rect x="500" y="67" width="22" height="5" rx="2.5" fill="#6e7b88"/>
+  <rect x="536" y="67" width="22" height="5" rx="2.5" fill="#6e7b88"/>
+  <rect x="568" y="67" width="18" height="5" rx="2.5" fill="#6e7b88"/>
+  <rect x="448" y="92" width="112" height="4" rx="2" fill="#6e7b88"/>
+  <rect x="448" y="104" width="80" height="4" rx="2" fill="#6e7b88"/>
+
+  <rect x="432" y="140" width="176" height="132" rx="8" fill="#1b2127" stroke="#2d353d"/>
+  <rect x="448" y="154" width="44" height="4" rx="2" fill="#6e7b88"/>
+
+  <!-- GPU card: body, fans, bracket -->
+  <rect x="448" y="172" width="144" height="58" rx="6" fill="#2b3238" stroke="#3d464f"/>
+  <circle cx="490" cy="201" r="16" fill="none" stroke="#4a545e" stroke-width="2"/>
+  <circle cx="490" cy="201" r="5" fill="#4a545e"/>
+  <circle cx="546" cy="201" r="16" fill="none" stroke="#4a545e" stroke-width="2"/>
+  <circle cx="546" cy="201" r="5" fill="#4a545e"/>
+  <rect x="448" y="230" width="144" height="5" rx="2.5" fill="#3d464f"/>
+
+  <!-- VRAM fill inside the card -->
+  <rect x="458" y="182" width="124" height="5" rx="2.5" fill="#242c34"/>
+  <rect x="458" y="182" width="72" height="5" rx="2.5" fill="url(#vram)"/>
+  <rect x="530" y="182" width="52" height="5" rx="2.5" fill="url(#ram)"/>
+
+  <rect x="448" y="246" width="96" height="4" rx="2" fill="#6e7b88"/>
+  <rect x="448" y="258" width="60" height="4" rx="2" fill="#6e7b88"/>
+</svg>

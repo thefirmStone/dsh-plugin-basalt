@@ -1,0 +1,75 @@
+{
+  "name": "dsh-plugin-basalt",
+  "version": "1.7.10",
+  "type": "module",
+  "description": "Inspect and control a local Basalt inference server, register it as a model provider, detect this machine's NVIDIA card, and plan which Basalt models fit it",
+  "license": "MIT",
+  "author": "Stone (https://github.com/thefirmStone)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thefirmStone/dsh-plugin-basalt.git"
+  },
+  "homepage": "https://github.com/thefirmStone/dsh-plugin-basalt#readme",
+  "bugs": {
+    "url": "https://github.com/thefirmStone/dsh-plugin-basalt/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "basalt",
+    "local-inference",
+    "llm-provider",
+    "nvidia",
+    "cuda"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./catalog": "./catalog.js",
+    "./scores": "./scores.js",
+    "./hardware": "./hardware.js",
+    "./community": "./community.js",
+    "./discovery": "./discovery.js",
+    "./provider": "./provider.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "catalog.js",
+    "scores.js",
+    "hardware.js",
+    "community.js",
+    "discovery.js",
+    "provider.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    },
+    "manifestVersion": 1
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": "^0.2.2-rc.5"
+  },
+  "scripts": {
+    "test": "node tests/check-banner.mjs && node tests/check-models.mjs && node tests/check-patch.mjs && node tests/check-rank.mjs && node tests/check-scores.mjs && node tests/check-community.mjs && node tests/check-filters.mjs && node tests/check-community-live.mjs && node tests/check-kv.mjs && node tests/check-kvfit.mjs && node tests/check-slots.mjs && node tests/check-discovery.mjs && node tests/check-switch.mjs"
+  }
+}

@@ -1,0 +1,157 @@
+# dsh-plugin-basalt
+
+A [DeepSeek Harness](https://github.com/deepseek-ai) bundle that connects a **local
+[Basalt](https://basalt.jgulfo.com/) inference server** to DSH: it registers the server as a
+model provider, exposes tools to inspect and control it, detects this machine's NVIDIA card, and
+plans which Basalt model packs fit it at a chosen context.
+
+Everything runs on this machine. No request leaves it.
+
+## What it does
+
+- **Registers `basalt` as a model provider.** The route appears in the model selector and the
+  Models settings page like any other provider, with the model name and context window the server
+  actually reports. Both registrations the runtime needs are made: the adapter (`registerAdapter`)
+  and the provider directory entry (`registerConfigurableProviders`) — without the second, the
+  adapter exists but nothing lists it.
+- **Six agent tools.** `basalt_status`, `basalt_chat`, `basalt_config`, `basalt_control`,
+  `basalt_hardware`, `basalt_models`.
+- **A settings page of its own** (Settings → Basalt): server state with the VRAM/RAM expert split,
+  this machine's GPU and VRAM, and a table of model packs that fit with their recommended
+  settings, download commands, published scores and pack quality.
+- **Process control.** Start, stop and restart the server through the configured start script, and
+  wait until `/health` answers.
+- **Compaction-safe.** The route reports a per-alias context window read from the live server,
+  then the config file, so the compaction backend can price a request while the server is stopped.
+
+## Requirements
+
+| | |
+|---|---|
+| DSH | `^0.2.2-rc.1` |
+| OS | Windows. Process control spawns `cmd.exe` and `powershell.exe`; the paths and the start script are Windows-shaped. |
+| GPU | An NVIDIA Blackwell card (sm_120) with enough VRAM for the pack you choose. `basalt_hardware` reports whether this machine qualifies. |
+| Server | A Basalt server you installed yourself. This bundle is a client and a controller — it does not ship the engine or any model weights. |
+
+## Install
+
+```sh
+dsh plugin add github:OWNER/dsh-plugin-basalt
+```
+
+Then add a row for it. **The two paths are optional**: with none configured, the plugin looks
+for an installation — a running `basalt.exe`, one on `PATH`, `BASALT_HOME`, or a conventional
+install directory — and fills them in.
+
+```yaml
+- id: basalt
+  name: dsh-plugin-basalt
+  config:
+    endpoint: http://127.0.0.1:8080
+    # configPath / startScript: found automatically; set them to pin a specific install
+    autoStart: false
+```
+
+Restart DSH, then open Settings → Basalt and press **Refresh**. If the server is already running,
+the page fills in; if not, **Start server** launches it through the detected start script.
+`basalt_status` reports where the paths came from (`install ... (auto-detected)`).
+
+## Configuration
+
+Every key is optional. The two paths are found automatically when unset, and an explicit value
+always wins over discovery.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `endpoint` | `http://127.0.0.1:8080` | Base URL of the Basalt server. |
+| `configPath` | *(auto-detected)* | The `basalt_config.json` this plugin reads and writes. Needed for `basalt_config` and for advertising aliases while the server is down. |
+| `startScript` | *(auto-detected)* | The `.cmd` that launches the server. Needed for `basalt_control start` and for `autoStart`. |
+| `requestTimeoutMs` | `600000` | Per-request timeout. |
+| `contextWindow` | `0` | Capacity to advertise when neither the server nor the config file can be read. |
+| `attachmentsDir` | `$DSH_HOME/attachments/v1` | Where the provider route reads image bytes from. |
+| `autoStart` | `false` | Launch the server at mount when it is not answering. |
+
+### How discovery works
+
+The engine lives in `<root>/app/bin/basalt.exe`, its config in `<root>/app/basalt_config.json`, its
+start script beside that, and the model packs in `<root>/models`. Sources are tried in this order:
+
+1. `configPath` / `startScript` from the row — one is enough, since the other is usually beside it
+2. `BASALT_HOME` — an explicit pointer to an install
+3. a running `basalt.exe` — its own path is the strongest evidence
+4. `basalt.exe` on `PATH`
+5. conventional directories: `%LOCALAPPDATA%\Basalt`, `~\Basalt`, `%ProgramFiles%\Basalt`,
+   `C:\Basalt`, `D:\Basalt`
+
+A row that still cannot be resolved loads, but warns: the tools work, `basalt_config` and
+`basalt_control start` report which key is missing, and the settings page says so instead of
+offering a download for a directory it does not know.
+
+## Tools
+
+| Tool | What it returns |
+|---|---|
+| `basalt_status` | Reachability, loaded model, context, VRAM/RAM split, expert placement, last request's throughput, and what this plugin managed to register. Read-only. |
+| `basalt_chat` | One chat turn against the local model, with decode/prefill timing. |
+| `basalt_config` | Read the config file, or write model/server keys and restart. |
+| `basalt_control` | `start` / `stop` / `restart` / `status`. |
+| `basalt_hardware` | GPU name, VRAM, compute capability, Blackwell check, driver, RAM. Read-only. |
+| `basalt_models` | Which packs fit this card at a chosen context, which are downloaded, and the download command for the rest. Read-only. |
+
+## Notes
+
+- **One pack loads at a time.** A switch unloads the current pack and loads the next, about a
+  minute. The route id follows the alias, so a profile setting naming the old alias must be updated
+  too.
+- **Nothing is guessed.** The model name and every context window come from the live server or the
+  config file. A built-in constant would silently cap a conversation below what the model can hold,
+  or promise more than it has.
+- **The KV cost is measured, not assumed.** The KV pool grows with the conversation, so its
+  bytes-per-token is a fact about the loaded pack. While the server is answering, the plan prices
+  it from `vram_parts.kv` over `ctx_used`; the documented per-cell table is only a fallback, and on
+  the machine this was written on it understates the real figure by about 15%. Both `basalt_models`
+  and the settings page say which one was used.
+- **The desktop's hold is one subtraction over one sample.** `nvidia-smi`'s `memory.used` is read
+  bracketing the server's own figure, so `desktopGiB` is not the difference of two numbers taken
+  seconds apart. The result records whether the floor applied, so a suspiciously round 0.5 GiB can
+  be traced rather than guessed at.
+- **`max-running` follows the card.** Each concurrent slot costs one more conversation's KV. One
+  slot is always offered; a 16 GB card stays at one, a 32 GB card offers up to four, and a larger
+  `max-context` costs slots.
+- **A non-Blackwell card is called out first.** The fit numbers still describe the memory, so
+  `basalt_models` and the settings page lead with the fact that the engine will refuse to start
+  there, instead of leaving it to be discovered on start.
+- **Community speed is fetched live, with GPU/quant filters.** The plan reads
+  `basalt.jgulfo.com/api/runs` and offers dropdowns for context, **GPU**, **quant** and KV. Each
+  defaults to the detected configuration (the running server's context, this machine's card) or to
+  *all* when nothing was detected; a user pick wins over the default. The mean, range, sample count
+  and date span are recomputed for the current filter. A 2x-GPU run is a different machine and is
+  excluded from a single-card figure. When the site cannot be reached the row shows no speed rather
+  than a stale number, and a failed fetch is reported as such.
+- **A refused request is reported as a refusal.** Basalt's RAM guard answers a mid-stream
+  `{"error": ...}` frame; the adapter turns that into an `error` finish carrying the server's
+  message, instead of an empty assistant turn.
+
+## Development
+
+```sh
+node tests/check-banner.mjs     # the start-script banner follows the config
+node tests/check-models.mjs     # adapter metadata the registry validates
+node tests/check-patch.mjs      # cordis.patch.yml parses; compaction config is load-safe
+node tests/check-rank.mjs       # model ranking: installed first, unrunnable last
+node tests/check-scores.mjs     # benchmark/quant tables: keys valid, no mutation
+node tests/check-community.mjs  # run matching and aggregation (offline fixtures)
+node tests/check-community-live.mjs  # the live API's shape (skips when offline)
+node tests/check-kv.mjs         # KV cost: the measured slope beats the table
+node tests/check-slots.mjs      # max-running follows VRAM, context and model size
+node tests/check-discovery.mjs  # an unconfigured row finds its installation
+node tests/check-stream.mjs     # SSE → Harness StreamChunk contract (needs a running server)
+node tests/check-switch.mjs     # the download and switch path
+```
+
+`check-stream.mjs` is the only one that needs a live server; the rest run offline. Each script
+prints its own `PASS`/`FAIL` summary and exits non-zero on failure.
+
+## License
+
+MIT
