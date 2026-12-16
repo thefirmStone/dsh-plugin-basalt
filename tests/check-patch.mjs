@@ -133,7 +133,11 @@ if (!row) {
 /* --- the pinned summarizer must name a model the route actually serves --- */
 const { discoverInstall } = await import('../discovery.js')
 const install = await discoverInstall()
-if (!install.configPath || !existsSync(install.configPath)) {
+/* discoverInstall() returns null when nothing is configured, running, on PATH,
+ * or in a conventional directory — an environment without Basalt, which is
+ * exactly when this cross-check cannot run. Treat that as a skip rather than
+ * dereferencing null. */
+if (!install || !install.configPath || !existsSync(install.configPath)) {
   console.log('check-patch: SKIP — no local basalt_config.json to cross-check')
   process.exit(0)
 }

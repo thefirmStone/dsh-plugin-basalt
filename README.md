@@ -75,6 +75,7 @@ always wins over discovery.
 | `contextWindow` | `0` | Capacity to advertise when neither the server nor the config file can be read. |
 | `attachmentsDir` | `$DSH_HOME/attachments/v1` | Where the provider route reads image bytes from. |
 | `autoStart` | `false` | Launch the server at mount when it is not answering. |
+| `startMode` | `window` | How the server is launched. `window` keeps its own minimized console (visible logs, close-to-stop); `silent` launches with no window and appends the script's output to `<startScript>.log` beside it. Set in the bundle patch; the settings page shows which is active. |
 
 ### How discovery works
 

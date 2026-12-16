@@ -1300,6 +1300,25 @@ window.__ModuleLoader__.load({
         ))
       }
 
+      /* ---- launch mode (read-only: a row config, set in the bundle patch) ---- */
+      if (current && !currentError && current.startMode) {
+        const silent = current.startMode === 'silent'
+        blocks.push(h('div', { key: 'startmode' },
+          h('div', { style: S.sectionTitle }, t('current', 'startTitle')),
+          h('div', { style: S.grid },
+            h('div', { style: S.cell },
+              h('span', { style: S.label }, t('current', 'startMode')),
+              h('span', { style: S.value },
+                silent ? t('current', 'startModeSilent') : t('current', 'startModeWindow')),
+            ),
+          ),
+          h('div', { style: { ...S.note, fontSize: '11px', marginTop: '6px' } },
+            silent && current.startLogPath
+              ? `${t('current', 'startLogNote')} (${current.startLogPath})`
+              : t('current', 'startModeHint')),
+        ))
+      }
+
       /* ---- hardware ---- */
       if (machine) {
         const hw = []

@@ -10,7 +10,7 @@
  * basalt_hardware, basalt_models.
  */
 import { readFile, writeFile, access } from 'node:fs/promises'
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, statSync, openSync, closeSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { constants as FS } from 'node:fs'
 import { homedir } from 'node:os'
@@ -44,6 +44,10 @@ const DEFAULTS = {
    * ~/.dsh. The provider route reads image bytes from here. */
   attachmentsDir: '',
   autoStart: false,
+  /* How the server is launched: 'window' keeps its own minimized console
+   * (visible logs, close-to-stop); 'silent' launches with no window and
+   * appends the script's output to <startScript>.log. */
+  startMode: 'window',
 }
 
 /* ------------------------------------------------------------------ */
@@ -59,7 +63,27 @@ function normalizeConfig(raw) {
   /* YAML accepts a string here, and a row that says "false" must not start a
    * 25 GB server. */
   cfg.autoStart = cfg.autoStart === true || String(cfg.autoStart).toLowerCase() === 'true'
+  /* Only the two documented launch modes are honoured; anything else (or a
+   * typo) falls back to the windowed default rather than silently doing
+   * nothing on start. */
+  cfg.startMode = cfg.startMode === 'silent' ? 'silent' : 'window'
   return cfg
+}
+
+/** The log file the silent launch mode appends the server's output to. */
+function startLogPath(cfg) {
+  const script = typeof cfg.startScript === 'string' ? cfg.startScript.trim() : ''
+  return script ? script + '.log' : ''
+}
+
+/** Launch the configured start script under the row's `startMode`. Every
+ *  caller that starts or restarts the server goes through here, so the mode
+ *  and its log path are decided in one place. */
+function startServer(cfg) {
+  return runDetached(cfg.startScript, dirname(cfg.startScript), {
+    mode: cfg.startMode,
+    logPath: startLogPath(cfg),
+  })
 }
 
 /** The configured config path, or a message naming the missing row key. */
@@ -144,7 +168,21 @@ async function probe(cfg) {
 /* process control                                                     */
 /* ------------------------------------------------------------------ */
 
-function runDetached(script, cwd) {
+/**
+ * Launch the start script detached from this process.
+ *
+ * Two modes, chosen by the row's `startMode`:
+ *  - 'window' (default): `cmd /c start "" /min <script>` — the server runs in
+ *    its own minimized console window, so its logs are visible and the user can
+ *    close it to stop the server. This is what every caller has always done.
+ *  - 'silent': `cmd /c <script>` with `windowsHide` — no window at all. The
+ *    script's stdout/stderr are appended to `<startScript>.log` beside it, so
+ *    the banner and any crash output are still recoverable from a file.
+ *
+ * `startMode` is read from `cfg` by the callers, which pass the resolved mode
+ * here; a falsy mode means 'window'.
+ */
+function runDetached(script, cwd, { mode = 'window', logPath = '' } = {}) {
   return new Promise((resolve, reject) => {
     /* Every caller reaches this with the row's `startScript`; an empty one has
      * nothing to launch, and spawning `cmd /c start "" /min ""` would print a
@@ -153,14 +191,43 @@ function runDetached(script, cwd) {
       reject(new Error('startScript is not set on this plugin\'s row in the bundle patch'))
       return
     }
-    const child = spawn('cmd.exe', ['/c', 'start', '""', '/min', script], {
-      cwd,
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: true,
-    })
-    child.on('error', reject)
+    const silent = mode === 'silent'
+    /* Silent mode: hand the script's stdout/stderr to a log file through
+     * inherited handles, not through a `>>` redirection in the command line.
+     * cmd's `/c` quote rule mangles a command line that mixes quoted paths with
+     * redirection (it strips the outermost pair, which broke a silent launch in
+     * testing), whereas `stdio: [.., logFd, logFd]` is decided by CreateProcess
+     * and cannot be misparsed. `a` append keeps restarts in one growing log. */
+    let logFd = null
+    if (silent) {
+      try {
+        logFd = openSync(logPath, 'a')
+      } catch (err) {
+        reject(new Error(`cannot open the start log ${logPath}: ${err.message}`))
+        return
+      }
+    }
+    const child = spawn('cmd.exe',
+      silent ? ['/c', script] : ['/c', 'start', '""', '/min', script],
+      {
+        cwd,
+        detached: true,
+        /* The child inherits the log handle; 'ignore' would drop the output. */
+        stdio: silent ? ['ignore', logFd, logFd] : 'ignore',
+        windowsHide: true,
+      })
+    const done = (err) => {
+      if (logFd !== null) {
+        try { closeSync(logFd) } catch { /* the child owns its copy now */ }
+        logFd = null
+      }
+      if (err) reject(err)
+    }
+    child.on('error', (err) => done(err))
     child.on('spawn', () => {
+      /* The handle is duplicated into the child at CreateProcess time, so the
+       * parent's copy can close immediately. */
+      done()
       child.unref()
       resolve()
     })
@@ -1008,7 +1075,7 @@ export async function apply(ctx, rawConfig) {
         if (args.applyNow !== false) {
           await killBasalt()
           await new Promise((r) => setTimeout(r, 1500))
-          await runDetached(cfg.startScript, dirname(cfg.startScript))
+          await startServer(cfg)
           const p = await waitReachable(cfg, 240000)
           lines.push(`Server restarted; reachable: ${p.reachable ? 'yes' : 'no'}`)
           if (!p.reachable) {
@@ -1079,7 +1146,7 @@ export async function apply(ctx, rawConfig) {
             `reachable: ${p.reachable ? 'yes' : 'no'}`,
           ].join('\n')
         }
-        await runDetached(cfg.startScript, dirname(cfg.startScript))
+        await startServer(cfg)
         const p = await waitReachable(cfg, waitMs)
         const pids = await listBasaltPids()
         announceProvider()
@@ -1542,7 +1609,7 @@ export async function apply(ctx, rawConfig) {
 
           await killBasalt()
           await new Promise((r) => setTimeout(r, 1500))
-          await runDetached(cfg.startScript, dirname(cfg.startScript))
+          await startServer(cfg)
           const p = await waitReachable(cfg, 300000)
           /* The advertised model id just changed (and its capacity may have too),
            * so every resident model directory has to re-pull this provider. */
@@ -1651,6 +1718,12 @@ export async function apply(ctx, rawConfig) {
             effective,
             pendingRestart,
             server: config?.server ?? null,
+            /* The launch mode is a row config, not a server key: the page shows
+             * which one is active so a silent install is visible, but changing
+             * it belongs in the bundle patch (the config editor is not always
+             * mounted in a profile). */
+            startMode: cfg.startMode,
+            startLogPath: cfg.startMode === 'silent' ? startLogPath(cfg) : '',
             live: !!live,
             context: status?.context ?? null,
             uptimeSeconds: status?.uptime_s ?? null,
@@ -1751,7 +1824,7 @@ export async function apply(ctx, rawConfig) {
           if (body.applyNow !== false) {
             await killBasalt()
             await new Promise((r) => setTimeout(r, 1500))
-            await runDetached(cfg.startScript, dirname(cfg.startScript))
+            await startServer(cfg)
             const p = await waitReachable(cfg, 300000)
             reachable = p.reachable
           }
@@ -1804,7 +1877,7 @@ export async function apply(ctx, rawConfig) {
             return send({ action, killed, running: pids.length > 0, pids, reachable: p.reachable })
           }
 
-          await runDetached(cfg.startScript, dirname(cfg.startScript))
+          await startServer(cfg)
           const p = await waitReachable(cfg, waitMs)
           const pids = await listBasaltPids()
           announceProvider()
@@ -1936,7 +2009,7 @@ export async function apply(ctx, rawConfig) {
           const p = await probe(cfg)
           if (p.reachable) return
           ctx.logger?.info?.('basalt: autoStart is on and the server is down, launching it')
-          await runDetached(cfg.startScript, dirname(cfg.startScript))
+          await startServer(cfg)
           const r = await waitReachable(cfg, 300000)
           announceProvider()
           if (!r.reachable) ctx.logger?.warn?.(`basalt: autoStart could not reach ${cfg.endpoint}`)
