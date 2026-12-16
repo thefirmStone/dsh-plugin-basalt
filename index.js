@@ -1864,6 +1864,56 @@ export async function apply(ctx, rawConfig) {
       },
     }), 'basalt: save current route')
 
+    /* Change how the server is launched (windowed console vs silent with no
+     * window). This is a property of the plugin's own row in the profile patch,
+     * not of the Basalt engine's config, so it is persisted through the Host's
+     * configEditor: it rewrites just this row's config, keeps the rest of the
+     * patch (comments, other rows, !!js expressions) intact, and reconciles the
+     * Loader, which hot-reloads this plugin with the new value. The change is
+     * saved for the next start; the running server is left alone, since the
+     * launch mode only affects a process that is being spawned. */
+    child.effect(() => server.register({
+      path: '/plugin-basalt/startmode',
+      kind: 'exact',
+      async handler(req, res) {
+        const send = (obj, code = 200) => {
+          res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' })
+          res.end(JSON.stringify(obj))
+        }
+        if (req.method !== 'POST') return send({ error: 'POST only' }, 405)
+        try {
+          let raw = ''
+          for await (const chunk of req) {
+            raw += chunk
+            if (raw.length > 10_000) return send({ error: 'body too large' }, 413)
+          }
+          const body = JSON.parse(raw || '{}')
+          const mode = body.mode
+          if (mode !== 'window' && mode !== 'silent') {
+            return send({ error: 'mode must be "window" or "silent"' }, 400)
+          }
+          /* The row is the plugin's own Loader entry. `ctx.get` is the strict
+           * service lookup; the configEditor is a core profile service, but a
+           * composition without it reports a clear reason instead of a crash. */
+          const editor = typeof ctx.get === 'function' ? ctx.get('configEditor') : ctx.configEditor
+          if (!editor || typeof editor.edit !== 'function') {
+            return send({ error: 'configEditor is not available in this profile' }, 503)
+          }
+          const entry = ctx.fiber?.entry ?? child.fiber?.entry
+          if (!entry) {
+            return send({ error: 'the plugin row could not be located' }, 500)
+          }
+          await editor.edit(entry, (current) => ({ ...current, startMode: mode }))
+          /* `edit` reconciles the Loader, which reloads this plugin with the
+           * new config. The in-memory cfg of this (old) instance is no longer
+           * the one serving requests, so report the value that was written. */
+          return send({ ok: true, startMode: mode })
+        } catch (err) {
+          return send({ error: err.message }, 500)
+        }
+      },
+    }), 'basalt: start mode route')
+
     /* Start, stop, or restart the server from the page. The panel uses this to
      * bring the server back when it has exited, without leaving DSH. */
     child.effect(() => server.register({

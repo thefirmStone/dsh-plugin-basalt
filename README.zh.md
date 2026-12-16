@@ -71,7 +71,7 @@ dsh plugin add github:OWNER/dsh-plugin-basalt
 | `contextWindow` | `0` | 服务器与配置文件都读不到时对外播报的容量。 |
 | `attachmentsDir` | `$DSH_HOME/attachments/v1` | provider 路由读取图片字节的位置。 |
 | `autoStart` | `false` | 挂载时若服务未应答则自动拉起。 |
-| `startMode` | `window` | 服务的启动方式。`window` 保留服务自己的最小化控制台窗口（日志可见、可关闭窗口停止）；`silent` 不打开任何窗口，并把脚本输出追加到启动脚本旁的 `<startScript>.log`。静默模式通过生成的 `<startScript>.silent.vbs` 启动器，在隐藏控制台的 PowerShell 下运行脚本——否则脚本里的控制台程序会自己新建一个可见控制台窗口。在 bundle patch 中设置；设置页会显示当前生效的模式。 |
+| `startMode` | `window` | 服务的启动方式。`window` 保留服务自己的最小化控制台窗口（日志可见、可关闭窗口停止）；`silent` 不打开任何窗口，并把脚本输出追加到启动脚本旁的 `<startScript>.log`。静默模式通过生成的 `<startScript>.silent.vbs` 启动器，在隐藏控制台的 PowerShell 下运行脚本——否则脚本里的控制台程序会自己新建一个可见控制台窗口。在 bundle patch 中设置，或在设置页（设置 → Basalt → 服务启动方式）中选择：Host 会通过 configEditor 写回这一行的配置并热重载插件，改动在下次启动服务时生效。 |
 
 ### 探测如何工作
 

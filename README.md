@@ -75,7 +75,7 @@ always wins over discovery.
 | `contextWindow` | `0` | Capacity to advertise when neither the server nor the config file can be read. |
 | `attachmentsDir` | `$DSH_HOME/attachments/v1` | Where the provider route reads image bytes from. |
 | `autoStart` | `false` | Launch the server at mount when it is not answering. |
-| `startMode` | `window` | How the server is launched. `window` keeps its own minimized console (visible logs, close-to-stop); `silent` launches with no window and appends the script's output to `<startScript>.log` beside it. Silent mode works through a generated `<startScript>.silent.vbs` launcher that starts the script under a hidden-console PowerShell — the console app inside the script would otherwise get a new visible console window. Set in the bundle patch; the settings page shows which is active. |
+| `startMode` | `window` | How the server is launched. `window` keeps its own minimized console (visible logs, close-to-stop); `silent` launches with no window and appends the script's output to `<startScript>.log` beside it. Silent mode works through a generated `<startScript>.silent.vbs` launcher that starts the script under a hidden-console PowerShell — the console app inside the script would otherwise get a new visible console window. Set in the bundle patch, or pick it on the settings page (Settings → Basalt → How the server starts): the Host writes the row through its configEditor and hot-reloads the plugin, and the change takes effect on the next server start. |
 
 ### How discovery works
 

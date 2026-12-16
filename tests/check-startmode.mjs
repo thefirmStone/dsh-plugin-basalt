@@ -48,6 +48,21 @@ ok(!/runDetached\(cfg\.startScript, dirname\(cfg\.startScript\)\)/.test(src),
 ok(src.includes("return script ? script + '.log' : ''"),
   'the silent log file is <startScript>.log beside the script')
 
+/* --- 5. the settings page can change the mode ------------------------ */
+/* The route persists the row through the Host's configEditor (which writes the
+ * profile patch and hot-reloads this plugin); only the two documented values
+ * are accepted, and the client posts to that route. */
+ok(src.includes("path: '/plugin-basalt/startmode'"), 'a startmode route is registered')
+ok(src.includes("if (mode !== 'window' && mode !== 'silent')"),
+  'the route accepts only window or silent')
+ok(src.includes("editor.edit(entry, (current) => ({ ...current, startMode: mode }))"),
+  'the route persists startMode through configEditor.edit')
+const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+ok(client.includes("fetch('/plugin-basalt/startmode'"),
+  'the client posts the chosen mode to the startmode route')
+ok(client.includes("startModeDraft === current.startMode") && client.includes("value: startModeDraft"),
+  'the client shows a selector bound to the saved mode')
+
 console.log(failures === 0
   ? '\ncheck-startmode: PASS — the launch mode is honoured and launched window-free'
   : `\ncheck-startmode: FAIL (${failures})`)

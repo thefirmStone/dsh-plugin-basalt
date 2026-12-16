@@ -721,6 +721,13 @@ window.__ModuleLoader__.load({
       const [serverSaving, setServerSaving] = useState(false)
       const [serverMsg, setServerMsg] = useState(null)
       const serverTouched = useRef(false)
+      /* Launch mode: a row config written through the Host's configEditor. The
+       * draft starts from the saved value and is kept across reloads only while
+       * the user has not touched it. */
+      const [startModeDraft, setStartModeDraft] = useState('window')
+      const [startModeSaving, setStartModeSaving] = useState(false)
+      const [startModeMsg, setStartModeMsg] = useState(null)
+      const startModeTouched = useRef(false)
       const alive = useRef(true)
 
       const loadSnap = useCallback(async () => {
@@ -817,6 +824,9 @@ window.__ModuleLoader__.load({
             host: data.server.host || '',
           })
         }
+        if (!startModeTouched.current && data.startMode) {
+          setStartModeDraft(data.startMode)
+        }
       }, [])
 
       const saveCurrent = useCallback(async () => {
@@ -890,6 +900,37 @@ window.__ModuleLoader__.load({
           setServerSaving(false)
         }
       }, [serverDraft, loadSnap, loadCurrent])
+
+      /* Save the launch mode. The Host persists it into this plugin's row
+       * through the configEditor, which hot-reloads the plugin with the new
+       * value; the mode takes effect on the next server start, not now. */
+      const saveStartMode = useCallback(async () => {
+        setStartModeSaving(true)
+        setStartModeMsg(null)
+        try {
+          const res = await fetch('/plugin-basalt/startmode', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: startModeDraft }),
+          })
+          const data = await readJsonFrom(res)
+          if (data.__transportError) {
+            setStartModeMsg({ kind: 'err', text: data.__transportError })
+          } else if (data.error) {
+            setStartModeMsg({ kind: 'err', text: data.error })
+          } else {
+            startModeTouched.current = false
+            setStartModeMsg({ kind: 'ok', text: t('current', 'startModeSaved') })
+            /* The edit reloads the plugin: its routes and snapshot come back
+             * with the new value. Reload both views after the reload settles. */
+            setTimeout(() => { loadSnap(); loadCurrent() }, 600)
+          }
+        } catch (err) {
+          setStartModeMsg({ kind: 'err', text: err.message })
+        } finally {
+          setStartModeSaving(false)
+        }
+      }, [startModeDraft, loadSnap, loadCurrent])
 
       useEffect(() => {
         alive.current = true
@@ -1342,7 +1383,9 @@ window.__ModuleLoader__.load({
         ))
       }
 
-      /* ---- launch mode (read-only: a row config, set in the bundle patch) ---- */
+      /* ---- launch mode: a row config (not a server key). Editable here: the
+       * Host writes the row through its configEditor, which hot-reloads this
+       * plugin; the mode takes effect on the next server start. ---- */
       if (current && !currentError && current.startMode) {
         const silent = current.startMode === 'silent'
         blocks.push(h('div', { key: 'startmode' },
@@ -1358,6 +1401,32 @@ window.__ModuleLoader__.load({
             silent && current.startLogPath
               ? `${t('current', 'startLogNote')} (${current.startLogPath})`
               : t('current', 'startModeHint')),
+          h('div', { style: { display: 'flex', gap: '8px', marginTop: '10px', alignItems: 'center', flexWrap: 'wrap' } },
+            h('select', {
+              style: S.selectSmall,
+              value: startModeDraft,
+              onChange: (e) => {
+                setStartModeDraft(e.target.value)
+                setStartModeMsg(null)
+              },
+              'aria-label': t('current', 'startMode'),
+            },
+              h('option', { value: 'window', key: 'window' }, t('current', 'startModeWindow')),
+              h('option', { value: 'silent', key: 'silent' }, t('current', 'startModeSilent')),
+            ),
+            h('button', {
+              type: 'button',
+              style: { ...S.button, borderColor: '#3fb950' },
+              onClick: saveStartMode,
+              disabled: startModeSaving || startModeDraft === current.startMode,
+            }, startModeSaving ? t('current', 'saving') : t('current', 'save')),
+          ),
+          startModeMsg
+            ? h('div', {
+                style: startModeMsg.kind === 'ok' ? S.ok : S.error,
+                key: 'startmodemsg',
+              }, startModeMsg.text)
+            : null,
         ))
       }
 
