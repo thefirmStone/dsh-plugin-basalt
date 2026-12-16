@@ -94,7 +94,13 @@
     "conversation-cache-mib": "RAM conversation cache (MiB)",
     "conversation-cache-mibHint": "Parked conversations kept in RAM.",
     "vision": "Image input",
-    "visionHint": "dynamic borrows expert slots per image; off disables images."
+    "visionHint": "dynamic borrows expert slots per image; off disables images.",
+    "serverTitle": "Server address",
+    "port": "Listen port",
+    "portHint": "The port the server listens on; 8080 by default. Saving restarts the server.",
+    "host": "Bind address",
+    "hostHint": "127.0.0.1 is local only; 0.0.0.0 also serves the LAN.",
+    "addressNote": "The plugin row's endpoint still names the old address until DSH restarts; update it in the bundle patch if you change the port."
   },
   "models": {
     "title": "Models that fit this machine",

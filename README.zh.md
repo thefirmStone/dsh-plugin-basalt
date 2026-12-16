@@ -20,7 +20,8 @@
 - **六个 Agent 工具。** `basalt_status`、`basalt_chat`、`basalt_config`、
   `basalt_control`、`basalt_hardware`、`basalt_models`。
 - **独立的设置页面**（设置 → Basalt）：服务状态与显存/内存专家分布、本机显卡与
-  显存、以及可运行模型包的表格（含推荐设置、下载命令、公开评分与包质量）。
+  显存、以及可运行模型包的表格（含推荐设置、下载命令、公开评分与包质量）。监听
+  端口与绑定地址也可在页面上修改（默认端口 8080）；保存后会重启服务。
 - **进程控制。** 通过配置的启动脚本启动、停止、重启服务，并等待 `/health` 应答。
 - **压缩安全。** 路由报告每个别名的上下文窗口——优先读实时服务器，其次读配置文件
   ——这样压缩后端在服务停机时也能给请求定价。
@@ -63,7 +64,7 @@ dsh plugin add github:OWNER/dsh-plugin-basalt
 
 | 键 | 默认值 | 含义 |
 |---|---|---|
-| `endpoint` | `http://127.0.0.1:8080` | Basalt 服务的基础 URL。 |
+| `endpoint` | `http://127.0.0.1:8080` | Basalt 服务的基础 URL。若在设置页改了服务监听端口，这里也要同步更新（它在 DSH 启动时读取）。 |
 | `configPath` | *（自动探测）* | 本插件读写的 `basalt_config.json`。`basalt_config` 工具与服务停机时播报别名都需要它。 |
 | `startScript` | *（自动探测）* | 启动服务的 `.cmd` 脚本。`basalt_control start` 与 `autoStart` 需要它。 |
 | `requestTimeoutMs` | `600000` | 单请求超时。 |
@@ -140,6 +141,7 @@ node tests/check-slots.mjs      # max-running 跟随显存、上下文与模型�
 node tests/check-discovery.mjs  # 未配置的行找到自己的安装
 node tests/check-stream.mjs     # SSE → Harness StreamChunk 契约（需要运行中的服务）
 node tests/check-switch.mjs     # 下载与切换路径
+node tests/check-port.mjs       # 端口修改校验与 endpoint 重建
 ```
 
 只有 `check-stream.mjs` 需要运行中的服务；其余离线可跑。每个脚本打印自己的

@@ -970,7 +970,13 @@ export async function apply(ctx, rawConfig) {
           doc.server = doc.server || {}
           for (const [k, v] of Object.entries(args.server)) {
             if (v === null) delete doc.server[k]
-            else doc.server[k] = v
+            else if (k === 'port') {
+              const n = Number(v)
+              if (!Number.isInteger(n) || n < 1 || n > 65535) {
+                return 'server.port must be an integer between 1 and 65535.'
+              }
+              doc.server[k] = n
+            } else doc.server[k] = v
             changed.push(`server.${k}`)
           }
         }
@@ -990,6 +996,14 @@ export async function apply(ctx, rawConfig) {
         await writeConfigFile(cfg, doc)
         await writeStartBanner(cfg, doc)
         const lines = [`Changed: ${changed.join(', ')}`]
+
+        /* A changed listen address means this plugin's probes must follow it. */
+        if (changed.some((c) => c.startsWith('server.'))) {
+          const host = doc.server?.host || '127.0.0.1'
+          const port = Number.isFinite(doc.server?.port) ? doc.server.port : 8080
+          cfg.endpoint = `http://${host}:${port}`.replace(/\/+$/, '')
+          lines.push(`Endpoint is now ${cfg.endpoint}`)
+        }
 
         if (args.applyNow !== false) {
           await killBasalt()
@@ -1666,7 +1680,8 @@ export async function apply(ctx, rawConfig) {
           }
           const body = JSON.parse(raw || '{}')
           const patch = body.settings && typeof body.settings === 'object' ? body.settings : null
-          if (!patch) return send({ error: 'settings object required' }, 400)
+          const serverPatch = body.server && typeof body.server === 'object' ? body.server : null
+          if (!patch && !serverPatch) return send({ error: 'settings object required' }, 400)
 
           const ALLOWED = new Set([
             'max-context', 'kv', 'max-running', 'ple-io', 'resident-experts',
@@ -1680,11 +1695,38 @@ export async function apply(ctx, rawConfig) {
           }
           const first = doc.models[0]
           const changed = []
-          for (const [k, v] of Object.entries(patch)) {
-            if (!ALLOWED.has(k)) continue
-            if (v === null) { delete first[k]; changed.push(k); continue }
-            first[k] = v
-            changed.push(k)
+          if (patch) {
+            for (const [k, v] of Object.entries(patch)) {
+              if (!ALLOWED.has(k)) continue
+              if (v === null) { delete first[k]; changed.push(k); continue }
+              first[k] = v
+              changed.push(k)
+            }
+          }
+          /* The server block carries the listen port (and bind address). The port
+           * is validated here because a bad value bricks the next start; the
+           * endpoint this plugin probes is rebuilt from the saved file below. */
+          let serverChanged = false
+          if (serverPatch) {
+            doc.server = doc.server || {}
+            for (const [k, v] of Object.entries(serverPatch)) {
+              if (k !== 'port' && k !== 'host') continue
+              if (v === null) { delete doc.server[k]; serverChanged = true; continue }
+              if (k === 'port') {
+                const n = Number(v)
+                if (!Number.isInteger(n) || n < 1 || n > 65535) {
+                  return send({ error: 'server.port must be an integer between 1 and 65535' }, 400)
+                }
+                doc.server.port = n
+              } else {
+                if (typeof v !== 'string' || !v.trim()) {
+                  return send({ error: 'server.host must be a non-empty string' }, 400)
+                }
+                doc.server.host = v.trim()
+              }
+              serverChanged = true
+              changed.push(`server.${k}`)
+            }
           }
           if (changed.length === 0) return send({ changed: [], applied: false })
           /* Same duplicate-alias guard as the apply route: the engine refuses
@@ -1696,6 +1738,15 @@ export async function apply(ctx, rawConfig) {
           await writeConfigFile(cfg, doc)
           await writeStartBanner(cfg, doc)
 
+          /* The port may have just changed: this plugin probes `cfg.endpoint`,
+           * which was fixed at load time. Rebuild it from the file that was
+           * just written so probes and the restart wait hit the new address. */
+          if (serverChanged) {
+            const host = doc.server?.host || '127.0.0.1'
+            const port = Number.isFinite(doc.server?.port) ? doc.server.port : 8080
+            cfg.endpoint = `http://${host}:${port}`.replace(/\/+$/, '')
+          }
+
           let reachable = null
           if (body.applyNow !== false) {
             await killBasalt()
@@ -1704,7 +1755,7 @@ export async function apply(ctx, rawConfig) {
             const p = await waitReachable(cfg, 300000)
             reachable = p.reachable
           }
-          return send({ changed, applied: body.applyNow !== false, reachable })
+          return send({ changed, applied: body.applyNow !== false, reachable, endpoint: cfg.endpoint })
         } catch (err) {
           return send({ error: err.message }, 500)
         }

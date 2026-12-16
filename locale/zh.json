@@ -94,7 +94,13 @@
     "conversation-cache-mib": "会话内存缓存（MiB）",
     "conversation-cache-mibHint": "驻留在内存中的会话。",
     "vision": "图片输入",
-    "visionHint": "dynamic 按需借用专家槽位；off 关闭图片。"
+    "visionHint": "dynamic 按需借用专家槽位；off 关闭图片。",
+    "serverTitle": "服务地址",
+    "port": "监听端口",
+    "portHint": "服务监听的端口，默认 8080。保存后会重启服务。",
+    "host": "绑定地址",
+    "hostHint": "127.0.0.1 仅本机可访问；0.0.0.0 同时服务局域网。",
+    "addressNote": "插件行里的 endpoint 仍指向旧地址，需重启 DSH 才会更新；改端口后请同步修改 bundle patch 中的 endpoint。"
   },
   "models": {
     "title": "本机可运行的模型",

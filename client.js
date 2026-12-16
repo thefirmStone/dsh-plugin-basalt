@@ -689,6 +689,12 @@ window.__ModuleLoader__.load({
       const [saving, setSaving] = useState(false)
       const [saveMsg, setSaveMsg] = useState(null)
       const draftTouched = useRef(false)
+      /* Server address draft: port and bind host, saved through the same
+       * current/save route as the model settings. */
+      const [serverDraft, setServerDraft] = useState({ port: '', host: '' })
+      const [serverSaving, setServerSaving] = useState(false)
+      const [serverMsg, setServerMsg] = useState(null)
+      const serverTouched = useRef(false)
       const alive = useRef(true)
 
       const loadSnap = useCallback(async () => {
@@ -779,6 +785,12 @@ window.__ModuleLoader__.load({
         if (!draftTouched.current && data.settings) {
           setDraft({ ...data.settings })
         }
+        if (!serverTouched.current && data.server) {
+          setServerDraft({
+            port: data.server.port === undefined || data.server.port === null ? '' : String(data.server.port),
+            host: data.server.host || '',
+          })
+        }
       }, [])
 
       const saveCurrent = useCallback(async () => {
@@ -807,6 +819,51 @@ window.__ModuleLoader__.load({
           setSaving(false)
         }
       }, [draft, loadSnap, loadCurrent])
+
+      /* Save the server address (port / bind host). Same route as the model
+       * settings; the host rebuilds its probe endpoint from the saved file. */
+      const saveServer = useCallback(async () => {
+        setServerSaving(true)
+        setServerMsg(null)
+        try {
+          const server = {}
+          if (serverDraft.port !== '') {
+            const n = Number(serverDraft.port)
+            if (!Number.isInteger(n) || n < 1 || n > 65535) {
+              setServerMsg({ kind: 'err', text: 'Port must be an integer between 1 and 65535.' })
+              setServerSaving(false)
+              return
+            }
+            server.port = n
+          }
+          if (serverDraft.host.trim()) server.host = serverDraft.host.trim()
+          if (Object.keys(server).length === 0) {
+            setServerMsg({ kind: 'err', text: 'Nothing to save.' })
+            setServerSaving(false)
+            return
+          }
+          const res = await fetch('/plugin-basalt/current/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ server, applyNow: true }),
+          })
+          const data = await readJsonFrom(res)
+          if (data.__transportError) {
+            setServerMsg({ kind: 'err', text: data.__transportError })
+          } else if (data.error) {
+            setServerMsg({ kind: 'err', text: data.error })
+          } else {
+            serverTouched.current = false
+            setServerMsg({ kind: 'ok', text: t('current', 'savedRestarted') })
+            await loadSnap()
+            await loadCurrent()
+          }
+        } catch (err) {
+          setServerMsg({ kind: 'err', text: err.message })
+        } finally {
+          setServerSaving(false)
+        }
+      }, [serverDraft, loadSnap, loadCurrent])
 
       useEffect(() => {
         alive.current = true
@@ -1147,6 +1204,99 @@ window.__ModuleLoader__.load({
           ),
           h('div', { style: { ...S.note, fontSize: '11px', marginTop: '6px' } },
             t('current', 'saveHint')),
+        ))
+      }
+
+      /* ---- server address ---- */
+      if (current && !currentError) {
+        const setServerField = (key, value) => {
+          serverTouched.current = true
+          setServerDraft((d) => ({ ...d, [key]: value }))
+        }
+        const savedPort = current.server && current.server.port !== undefined
+          ? String(current.server.port) : ''
+        const savedHost = (current.server && current.server.host) || ''
+        const portDirty = serverDraft.port !== savedPort
+        const hostDirty = serverDraft.host !== savedHost
+
+        blocks.push(h('div', { key: 'server' },
+          h('div', { style: S.sectionTitle }, t('current', 'serverTitle')),
+
+          h('table', { style: S.table },
+            h('tbody', null,
+              h('tr', null,
+                h('td', { style: S.td },
+                  h('div', { style: { fontWeight: 500 } }, t('current', 'port')),
+                  h('div', { style: { ...S.note, fontSize: '11px' } }, t('current', 'portHint')),
+                ),
+                h('td', { style: S.td },
+                  h('input', {
+                    type: 'number',
+                    style: S.inputSmall,
+                    value: serverDraft.port,
+                    min: 1, max: 65535, step: 1,
+                    placeholder: '8080',
+                    onChange: (e) => setServerField('port', e.target.value),
+                    'aria-label': t('current', 'port'),
+                  }),
+                ),
+                h('td', { style: S.td },
+                  h('span', { style: S.note }, savedPort || '—')),
+              ),
+              h('tr', null,
+                h('td', { style: S.td },
+                  h('div', { style: { fontWeight: 500 } }, t('current', 'host')),
+                  h('div', { style: { ...S.note, fontSize: '11px' } }, t('current', 'hostHint')),
+                ),
+                h('td', { style: S.td },
+                  h('input', {
+                    type: 'text',
+                    style: S.inputSmall,
+                    value: serverDraft.host,
+                    placeholder: '127.0.0.1',
+                    onChange: (e) => setServerField('host', e.target.value),
+                    'aria-label': t('current', 'host'),
+                  }),
+                ),
+                h('td', { style: S.td },
+                  h('span', { style: S.note }, savedHost || '—')),
+              ),
+            ),
+          ),
+
+          (portDirty || hostDirty)
+            ? h('div', { style: { ...S.warn, marginTop: '8px' } },
+                t('current', 'addressNote'))
+            : null,
+
+          serverMsg
+            ? h('div', {
+                style: serverMsg.kind === 'ok' ? S.ok : S.error,
+                key: 'servermsg',
+              }, serverMsg.text)
+            : null,
+
+          h('div', { style: { display: 'flex', gap: '8px', marginTop: '10px' } },
+            h('button', {
+              type: 'button',
+              style: { ...S.button, borderColor: '#3fb950' },
+              onClick: saveServer,
+              disabled: serverSaving || (!portDirty && !hostDirty),
+            }, serverSaving ? t('current', 'saving') : t('current', 'save')),
+            h('button', {
+              type: 'button',
+              style: S.button,
+              onClick: () => {
+                serverTouched.current = false
+                setServerDraft({
+                  port: savedPort,
+                  host: savedHost,
+                })
+                setServerMsg(null)
+                loadCurrent()
+              },
+            }, t('current', 'reload')),
+          ),
         ))
       }
 

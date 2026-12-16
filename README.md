@@ -22,7 +22,8 @@ Everything runs on this machine. No request leaves it.
   `basalt_hardware`, `basalt_models`.
 - **A settings page of its own** (Settings → Basalt): server state with the VRAM/RAM expert split,
   this machine's GPU and VRAM, and a table of model packs that fit with their recommended
-  settings, download commands, published scores and pack quality.
+  settings, download commands, published scores and pack quality. The listen port and bind
+  address are editable there too (default port 8080); saving restarts the server.
 - **Process control.** Start, stop and restart the server through the configured start script, and
   wait until `/health` answers.
 - **Compaction-safe.** The route reports a per-alias context window read from the live server,
@@ -67,7 +68,7 @@ always wins over discovery.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `endpoint` | `http://127.0.0.1:8080` | Base URL of the Basalt server. |
+| `endpoint` | `http://127.0.0.1:8080` | Base URL of the Basalt server. If the server's listen port is changed from the settings page, update this too (it is read at DSH start). |
 | `configPath` | *(auto-detected)* | The `basalt_config.json` this plugin reads and writes. Needed for `basalt_config` and for advertising aliases while the server is down. |
 | `startScript` | *(auto-detected)* | The `.cmd` that launches the server. Needed for `basalt_control start` and for `autoStart`. |
 | `requestTimeoutMs` | `600000` | Per-request timeout. |
@@ -151,6 +152,7 @@ node tests/check-slots.mjs      # max-running follows VRAM, context and model si
 node tests/check-discovery.mjs  # an unconfigured row finds its installation
 node tests/check-stream.mjs     # SSE → Harness StreamChunk contract (needs a running server)
 node tests/check-switch.mjs     # the download and switch path
+node tests/check-port.mjs       # port-edit validation and endpoint rebuild
 ```
 
 `check-stream.mjs` is the only one that needs a live server; the rest run offline. Each script
