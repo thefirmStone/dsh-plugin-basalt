@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Basalt 本地推理",
-    "description": "查看与控制本机 Basalt 服务，识别本机 NVIDIA 显卡，并按指定上下文推荐可运行、可下载的 Basalt 模型及其最优设置。新增六个 Agent 工具与一个独立设置页面。",
+    "description": "将本机 Basalt 推理服务注册为 DSH 模型 provider，通过六个 Agent 工具与独立设置页控制服务，识别本机 NVIDIA 显卡，并按指定上下文规划可运行的模型包，附社区实时测速数据。",
     "detail": "docs/DETAIL.zh.md"
   },
   "card": {

@@ -1,5 +1,7 @@
 # dsh-plugin-basalt
 
+English | [简体中文](README.zh.md)
+
 A [DeepSeek Harness](https://github.com/deepseek-ai) bundle that connects a **local
 [Basalt](https://basalt.jgulfo.com/) inference server** to DSH: it registers the server as a
 model provider, exposes tools to inspect and control it, detects this machine's NVIDIA card, and
@@ -28,7 +30,7 @@ Everything runs on this machine. No request leaves it.
 
 | | |
 |---|---|
-| DSH | `^0.2.2-rc.1` |
+| DSH | `^0.2.2-rc.5 \|\| ^0.3.0-rc.1` |
 | OS | Windows. Process control spawns `cmd.exe` and `powershell.exe`; the paths and the start script are Windows-shaped. |
 | GPU | An NVIDIA Blackwell card (sm_120) with enough VRAM for the pack you choose. `basalt_hardware` reports whether this machine qualifies. |
 | Server | A Basalt server you installed yourself. This bundle is a client and a controller — it does not ship the engine or any model weights. |

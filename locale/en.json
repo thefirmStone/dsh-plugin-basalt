@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Basalt local inference",
-    "description": "Inspect and control a local Basalt server, detect this machine's NVIDIA card, and plan which Basalt models fit it at a chosen context. Adds six agent tools and a settings page of its own.",
+    "description": "Register a local Basalt inference server as a DSH model provider, control it through six agent tools and a settings page of its own, detect this machine's NVIDIA card, and plan which model packs fit at a chosen context with live community throughput data.",
     "detail": "docs/DETAIL.md"
   },
   "card": {

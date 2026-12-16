@@ -2,7 +2,7 @@
   "name": "dsh-plugin-basalt",
   "version": "1.7.10",
   "type": "module",
-  "description": "Inspect and control a local Basalt inference server, register it as a model provider, detect this machine's NVIDIA card, and plan which Basalt models fit it",
+  "description": "Register a local Basalt inference server as a DSH model provider: control the server, detect this machine's NVIDIA card, and plan which model packs fit with live community throughput data",
   "license": "MIT",
   "author": "Stone (https://github.com/thefirmStone)",
   "repository": {
@@ -50,6 +50,7 @@
     "docs",
     "icon.svg",
     "README.md",
+    "README.zh.md",
     "LICENSE"
   ],
   "dsh": {
