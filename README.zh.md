@@ -1,6 +1,8 @@
 # dsh-plugin-basalt
 
-[English](README.md) | 简体中文
+[![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com/p/thefirmStone/dsh-plugin-basalt/)
+
+[English](README.md) · 简体中文
 
 一个 [DeepSeek Harness](https://github.com/deepseek-ai) 插件包，把**本机
 [Basalt](https://basalt.jgulfo.com/) 推理服务**接入 DSH：将服务注册为模型 provider，

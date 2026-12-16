@@ -1,6 +1,8 @@
 # dsh-plugin-basalt
 
-English | [简体中文](README.zh.md)
+[![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com/p/thefirmStone/dsh-plugin-basalt/)
+
+English · [简体中文](README.zh.md)
 
 A [DeepSeek Harness](https://github.com/deepseek-ai) bundle that connects a **local
 [Basalt](https://basalt.jgulfo.com/) inference server** to DSH: it registers the server as a
