@@ -10,7 +10,7 @@
  * basalt_hardware, basalt_models.
  */
 import { readFile, writeFile, access } from 'node:fs/promises'
-import { readFileSync, statSync, openSync, closeSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { constants as FS } from 'node:fs'
 import { homedir } from 'node:os'
@@ -169,15 +169,47 @@ async function probe(cfg) {
 /* ------------------------------------------------------------------ */
 
 /**
+ * Build the silent-launch launcher: a VBScript that runs the start script
+ * through PowerShell with `WindowStyle Hidden`.
+ *
+ * Why this shape: launching the script with plain `spawn('cmd.exe', ['/c',
+ * script], { windowsHide: true })` gives the cmd no console at all, and the
+ * console-subsystem engine inside the script then gets a **new visible
+ * console** window. Windows allocates the console for a console app when its
+ * parent has none — the process hid, the window did not. The launcher sidesteps
+ * this by giving the PowerShell wrapper a console that is *created hidden*
+ * (STARTF_USESHOWWINDOW / SW_HIDE via the VBS `Run(..., 0, ...)` state): the
+ * script, its cmd and the engine then inherit that hidden console and never
+ * ask for a new one.
+ *
+ * The script's output is captured with `*>&1 | Out-File -Append -Encoding utf8`
+ * — every stream into one UTF-8 log, appended across restarts. (`*>>` would
+ * work too, but Windows PowerShell 5.1 writes that as UTF-16, which makes the
+ * log awkward to read with ordinary tools.) A path containing a single quote
+ * would break PowerShell's single-quoted literal, so single quotes are doubled
+ * the PowerShell way.
+ */
+export function silentLaunchScript(script, logPath) {
+  const psPath = script.replace(/'/g, "''")
+  const psLog = (logPath || '').replace(/'/g, "''")
+  const capture = psLog ? ` *>&1 | Out-File -FilePath '${psLog}' -Append -Encoding utf8` : ''
+  const ps = `& '${psPath}'${capture}`
+  return [
+    'Set sh = CreateObject("WScript.Shell")',
+    `sh.Run "powershell -NoProfile -WindowStyle Hidden -Command ""${ps}""", 0, False`,
+  ].join('\r\n') + '\r\n'
+}
+
+/**
  * Launch the start script detached from this process.
  *
  * Two modes, chosen by the row's `startMode`:
  *  - 'window' (default): `cmd /c start "" /min <script>` — the server runs in
  *    its own minimized console window, so its logs are visible and the user can
  *    close it to stop the server. This is what every caller has always done.
- *  - 'silent': `cmd /c <script>` with `windowsHide` — no window at all. The
- *    script's stdout/stderr are appended to `<startScript>.log` beside it, so
- *    the banner and any crash output are still recoverable from a file.
+ *  - 'silent': `wscript` runs a generated launcher that wraps the script in a
+ *    hidden-console PowerShell, so no window appears and the script's output
+ *    is appended to `<startScript>.log` beside it. See silentLaunchScript().
  *
  * `startMode` is read from `cfg` by the callers, which pass the resolved mode
  * here; a falsy mode means 'window'.
@@ -191,46 +223,39 @@ function runDetached(script, cwd, { mode = 'window', logPath = '' } = {}) {
       reject(new Error('startScript is not set on this plugin\'s row in the bundle patch'))
       return
     }
-    const silent = mode === 'silent'
-    /* Silent mode: hand the script's stdout/stderr to a log file through
-     * inherited handles, not through a `>>` redirection in the command line.
-     * cmd's `/c` quote rule mangles a command line that mixes quoted paths with
-     * redirection (it strips the outermost pair, which broke a silent launch in
-     * testing), whereas `stdio: [.., logFd, logFd]` is decided by CreateProcess
-     * and cannot be misparsed. `a` append keeps restarts in one growing log. */
-    let logFd = null
-    if (silent) {
-      try {
-        logFd = openSync(logPath, 'a')
-      } catch (err) {
-        reject(new Error(`cannot open the start log ${logPath}: ${err.message}`))
-        return
-      }
-    }
-    const child = spawn('cmd.exe',
-      silent ? ['/c', script] : ['/c', 'start', '""', '/min', script],
-      {
+    if (mode !== 'silent') {
+      const child = spawn('cmd.exe', ['/c', 'start', '""', '/min', script], {
         cwd,
         detached: true,
-        /* The child inherits the log handle; 'ignore' would drop the output. */
-        stdio: silent ? ['ignore', logFd, logFd] : 'ignore',
+        stdio: 'ignore',
         windowsHide: true,
       })
-    const done = (err) => {
-      if (logFd !== null) {
-        try { closeSync(logFd) } catch { /* the child owns its copy now */ }
-        logFd = null
-      }
-      if (err) reject(err)
+      child.on('error', reject)
+      child.on('spawn', () => {
+        child.unref()
+        resolve()
+      })
+      return
     }
-    child.on('error', (err) => done(err))
-    child.on('spawn', () => {
-      /* The handle is duplicated into the child at CreateProcess time, so the
-       * parent's copy can close immediately. */
-      done()
-      child.unref()
-      resolve()
-    })
+    /* Silent mode. The launcher and its log sit beside the script, where the
+     * script's own `%~dp0` puts it. A missing directory fails the launch with a
+     * clear error rather than a silent no-start. */
+    const launcher = `${script}.silent.vbs`
+    writeFile(launcher, silentLaunchScript(script, logPath), 'utf8')
+      .then(() => {
+        const ws = spawn('wscript.exe', ['//nologo', launcher], {
+          cwd,
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true,
+        })
+        ws.on('error', reject)
+        ws.on('spawn', () => {
+          ws.unref()
+          resolve()
+        })
+      })
+      .catch(reject)
   })
 }
 

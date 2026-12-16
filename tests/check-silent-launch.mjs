@@ -1,23 +1,21 @@
-/* Verify the exact silent-launch mechanics the plugin uses: spawn cmd /c script
- * with stdio handles inherited from an opened log file. Spawns a throwaway .cmd
- * that echoes a line and exits, then checks the log content and that no console
- * window was requested (windowsHide). */
-import { openSync, closeSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+/* check-silent-launch.mjs — the silent launch path end to end, minus the
+ * engine.
+ *
+ * The real start script takes ~40 s and ~25 GB to load, so this check runs a
+ * throwaway script that only echoes. It exercises the exact machinery the
+ * plugin uses: the generated VBS launcher (silentLaunchScript), a wscript
+ * spawn with windowsHide, the PowerShell hidden wrapper, and the `*>>` log
+ * capture. Asserts:
+ *   - the launcher is well-shaped (hidden PowerShell, window state 0, log
+ *     redirect present)
+ *   - the launch actually produces output in the log
+ *   - the log appends across launches
+ */
+import { readFileSync, writeFileSync, mkdtempSync, existsSync, rmSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-
-const dir = mkdtempSync(join(tmpdir(), 'basalt-silent-'))
-const script = join(dir, 'probe script.cmd')   // space exercises quoting
-const log = script + '.log'
-const body = [
-  '@echo off',
-  'echo [start] silent probe ok',
-  'echo second line',
-  'exit /b 0',
-].join('\r\n') + '\r\n'
-const { writeFileSync } = await import('node:fs')
-writeFileSync(script, body, 'utf8')
+import { silentLaunchScript } from '../index.js'
 
 let failures = 0
 const ok = (cond, msg) => {
@@ -25,41 +23,70 @@ const ok = (cond, msg) => {
   if (!cond) failures++
 }
 
-const logFd = openSync(log, 'a')
-const child = spawn('cmd.exe', ['/c', script], {
-  detached: true,
-  stdio: ['ignore', logFd, logFd],
-  windowsHide: true,
+/* --- 1. the launcher content ---------------------------------------- */
+const fakeScript = join(tmpdir(), 'basalt fake ctx', 'start.cmd')
+const fakeLog = fakeScript + '.log'
+const vbs = silentLaunchScript(fakeScript, fakeLog)
+ok(vbs.includes('CreateObject("WScript.Shell")'), 'the launcher is a WScript.Shell script')
+ok(vbs.includes('powershell -NoProfile -WindowStyle Hidden -Command'),
+  'the script runs through a hidden PowerShell')
+ok(vbs.includes(', 0, False'), 'the launch window state is 0 (hidden)')
+ok(vbs.includes(`& '${fakeScript}' *>&1 | Out-File -FilePath '${fakeLog}' -Append -Encoding utf8`),
+  'the script output streams redirect to a UTF-8 append log')
+ok(silentLaunchScript(fakeScript, '').includes(`& '${fakeScript}'`) &&
+   !silentLaunchScript(fakeScript, '').includes('Out-File'),
+  'a missing log path omits the redirect')
+
+/* --- 2. a real launch through wscript -------------------------------- */
+const dir = mkdtempSync(join(tmpdir(), 'basalt-silent-'))
+const script = join(dir, 'start.cmd')
+const log = script + '.log'
+writeFileSync(script, [
+  '@echo off',
+  'echo [start] silent launch probe',
+  'echo second line',
+  'exit /b 0',
+].join('\r\n') + '\r\n', 'utf8')
+writeFileSync(script + '.silent.vbs', silentLaunchScript(script, log), 'utf8')
+
+const launch = () => new Promise((resolve, reject) => {
+  const ws = spawn('wscript.exe', ['//nologo', script + '.silent.vbs'], {
+    cwd: dir,
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  })
+  ws.on('error', reject)
+  ws.on('spawn', () => { ws.unref(); resolve() })
 })
-closeSync(logFd)
 
-await new Promise((resolve, reject) => {
-  child.on('error', reject)
-  child.on('exit', () => resolve())
-  child.on('spawn', () => child.unref())
-  setTimeout(resolve, 8000)
-})
+await launch()
+/* PowerShell startup is not instantaneous; poll for the output rather than
+ * assuming one fixed delay is enough. */
+const waitFor = async (pred, ms = 20000) => {
+  const deadline = Date.now() + ms
+  while (Date.now() < deadline) {
+    if (existsSync(log)) {
+      const t = readFileSync(log, 'utf8')
+      if (pred(t)) return t
+    }
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  return existsSync(log) ? readFileSync(log, 'utf8') : ''
+}
+let text = await waitFor((t) => t.includes('[start] silent launch probe'))
+ok(existsSync(log), 'a silent launch creates the log file')
+ok(text.includes('[start] silent launch probe'), 'the script output reached the log')
+ok(text.includes('second line'), 'both lines landed in the log')
 
-await new Promise((r) => setTimeout(r, 500))
-const text = readFileSync(log, 'utf8')
-ok(text.includes('[start] silent probe ok'), 'the script output reached the log file')
-ok(text.includes('second line'), 'stderr/stdout merge into the same file')
-ok(text.includes('\r\n') || text.includes('\n'), 'line endings preserved')
-/* A second launch appends rather than truncating. */
-const logFd2 = openSync(log, 'a')
-const child2 = spawn('cmd.exe', ['/c', script], { detached: true, stdio: ['ignore', logFd2, logFd2], windowsHide: true })
-closeSync(logFd2)
-await new Promise((resolve) => { child2.on('exit', resolve); setTimeout(resolve, 8000) })
-await new Promise((r) => setTimeout(r, 300))
-const text2 = readFileSync(log, 'utf8')
-ok((text2.match(/\[start\] silent probe ok/g) || []).length === 2,
-  'a restart appends to the log instead of truncating it')
-
-/* A path with spaces must survive: the probe script path contains one. */
-ok(script.includes(' '), 'the probe script path contains a space (quoting exercised)')
+/* --- 3. a second launch appends ------------------------------------- */
+await launch()
+text = await waitFor((t) => (t.match(/\[start\] silent launch probe/g) || []).length >= 2)
+ok((text.match(/\[start\] silent launch probe/g) || []).length === 2,
+  'a second silent launch appends rather than truncates')
 
 rmSync(dir, { recursive: true, force: true })
 console.log(failures === 0
-  ? '\ncheck-silent-launch: PASS — handles deliver output, no cmd redirection needed'
+  ? '\ncheck-silent-launch: PASS — hidden launch with log capture works'
   : `\ncheck-silent-launch: FAIL (${failures})`)
 process.exit(failures === 0 ? 0 : 1)

@@ -13,7 +13,9 @@ import { BasaltAdapter } from '../provider.js'
 import { discoverInstall } from '../discovery.js'
 
 const install = await discoverInstall()
-if (!install.configPath || !existsSync(install.configPath)) {
+/* discoverInstall() returns null when there is no installation to find (no
+ * running basalt.exe, no BASALT_HOME, nothing conventional) — skip then. */
+if (!install || !install.configPath || !existsSync(install.configPath)) {
   console.log('check-switch: SKIP — no local Basalt config to test against')
   process.exit(0)
 }
