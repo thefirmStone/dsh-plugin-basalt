@@ -919,9 +919,9 @@ window.__ModuleLoader__.load({
         h('div', { style: S.headText },
           h('div', { style: S.title }, t('card', 'title')),
           h('div', { style: S.sub },
-            ok
-              ? `${snap.model || ''}${snap.endpoint ? ' · ' + snap.endpoint : ''}`
-              : t('card', 'subtitle')),
+            (ok ? `${snap.model || ''}${snap.endpoint ? ' · ' + snap.endpoint : ''}`
+              : t('card', 'subtitle')) +
+              (snap && snap.startMode ? ` · ${t('current', snap.startMode === 'silent' ? 'startModeSilent' : 'startModeWindow')}` : '')),
         ),
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
           h('span', { style: S.badge(ok) },

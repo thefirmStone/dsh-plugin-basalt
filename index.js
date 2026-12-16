@@ -1442,6 +1442,10 @@ export async function apply(ctx, rawConfig) {
              * route has now, not the ones this plugin saw when it mounted. */
             ...(await routeInfo(cfg)),
           }
+          /* The launch mode, so the card can show whether this start was silent
+           * without opening the settings section. A row config, read here. */
+          report.startMode = cfg.startMode
+          report.startLogPath = cfg.startMode === 'silent' ? startLogPath(cfg) : ''
           res.writeHead(200, {
             'Content-Type': 'application/json; charset=utf-8',
             'Cache-Control': 'no-store',
