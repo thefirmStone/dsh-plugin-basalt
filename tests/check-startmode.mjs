@@ -30,8 +30,8 @@ ok(src.includes("spawn('cmd.exe', ['/c', 'start', '\"\"', '/min', script]"),
   'the windowed launch still uses start "" /min')
 ok(src.includes('spawn(\'wscript.exe\', [\'//nologo\', launcher]'),
   'the silent launch spawns wscript with the generated launcher')
-ok(src.includes('writeFile(launcher, silentLaunchScript(script, logPath)'),
-  'the launcher file is written from silentLaunchScript')
+ok(src.includes("writeFile(launcher, '\\uFEFF' + silentLaunchScript(script, logPath), 'utf16le')"),
+  'the launcher file is written as UTF-16LE with a BOM (WScript reads ANSI otherwise)')
 ok(!/openSync\(logPath|logFd/.test(src),
   'silent mode no longer uses raw log handles (the VBS/PS wrapper owns the redirect)')
 

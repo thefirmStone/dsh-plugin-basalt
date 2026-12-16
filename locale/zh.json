@@ -22,6 +22,7 @@
     "started": "服务已启动，模型约 40 秒后加载完成。",
     "stopped": "服务已停止。",
     "startSlow": "服务未在规定时间内响应，请查看它打开的窗口。",
+    "startSlowSilent": "服务未在规定时间内响应，请查看启动脚本旁的启动日志（静默模式不打开窗口）。",
     "notConfigured": "这一行还没填 configPath，下面的「是否已下载」无法判断。请在 bundle patch 里给这个插件的行补上 configPath 与 startScript。",
     "engineUnsupported": "此显卡无法运行 Basalt 引擎"
   },

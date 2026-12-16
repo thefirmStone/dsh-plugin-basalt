@@ -4,14 +4,17 @@
  * The real start script takes ~40 s and ~25 GB to load, so this check runs a
  * throwaway script that only echoes. It exercises the exact machinery the
  * plugin uses: the generated VBS launcher (silentLaunchScript), a wscript
- * spawn with windowsHide, the PowerShell hidden wrapper, and the `*>>` log
+ * spawn with windowsHide, the PowerShell hidden wrapper, and the Out-File log
  * capture. Asserts:
  *   - the launcher is well-shaped (hidden PowerShell, window state 0, log
  *     redirect present)
  *   - the launch actually produces output in the log
  *   - the log appends across launches
+ *   - a non-ASCII install path still works: the launcher must be written as
+ *     UTF-16LE with a BOM, because WScript reads .vbs in the ANSI code page
+ *     otherwise and a UTF-8 launcher silently does nothing on a Chinese path
  */
-import { readFileSync, writeFileSync, mkdtempSync, existsSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync, rmSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -47,7 +50,8 @@ writeFileSync(script, [
   'echo second line',
   'exit /b 0',
 ].join('\r\n') + '\r\n', 'utf8')
-writeFileSync(script + '.silent.vbs', silentLaunchScript(script, log), 'utf8')
+/* Same encoding the plugin uses: UTF-16LE with a BOM. */
+writeFileSync(script + '.silent.vbs', '\uFEFF' + silentLaunchScript(script, log), 'utf16le')
 
 const launch = () => new Promise((resolve, reject) => {
   const ws = spawn('wscript.exe', ['//nologo', script + '.silent.vbs'], {
@@ -84,6 +88,38 @@ await launch()
 text = await waitFor((t) => (t.match(/\[start\] silent launch probe/g) || []).length >= 2)
 ok((text.match(/\[start\] silent launch probe/g) || []).length === 2,
   'a second silent launch appends rather than truncates')
+
+/* --- 4. a non-ASCII path (Chinese user name / install dir) ----------- */
+const uniDir = join(dir, '中文 路径')
+mkdirSync(uniDir, { recursive: true })
+const uniScript = join(uniDir, 'start.cmd')
+const uniLog = uniScript + '.log'
+writeFileSync(uniScript, '@echo off\r\necho unicode path ok\r\nexit /b 0\r\n', 'ascii')
+writeFileSync(uniScript + '.silent.vbs', '\uFEFF' + silentLaunchScript(uniScript, uniLog), 'utf16le')
+await new Promise((resolve, reject) => {
+  const ws = spawn('wscript.exe', ['//nologo', uniScript + '.silent.vbs'], {
+    cwd: uniDir, detached: true, stdio: 'ignore', windowsHide: true,
+  })
+  ws.on('error', reject)
+  ws.on('spawn', () => { ws.unref(); resolve() })
+})
+let uniText = ''
+{
+  const deadline = Date.now() + 20000
+  while (Date.now() < deadline) {
+    if (existsSync(uniLog)) {
+      uniText = readFileSync(uniLog, 'utf8')
+      if (uniText.includes('unicode path ok')) break
+    }
+    await new Promise((r) => setTimeout(r, 250))
+  }
+}
+ok(uniText.includes('unicode path ok'),
+  'a launcher on a non-ASCII path runs (UTF-16LE + BOM encoding)')
+/* The plugin's own write must use that encoding. */
+const src = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
+ok(src.includes("'\\uFEFF' + silentLaunchScript(script, logPath), 'utf16le'"),
+  'the plugin writes the launcher as UTF-16LE with a BOM')
 
 rmSync(dir, { recursive: true, force: true })
 console.log(failures === 0

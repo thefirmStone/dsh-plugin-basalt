@@ -76,6 +76,14 @@ function startLogPath(cfg) {
   return script ? script + '.log' : ''
 }
 
+/** What to tell the user when the server did not answer after a start: the
+ *  windowed mode has a console window to look at, the silent mode has its log. */
+function startFailureHint(cfg) {
+  return cfg.startMode === 'silent'
+    ? `The server did not answer in time; check the start log ${startLogPath(cfg)} (silent mode has no console window).`
+    : 'The server did not answer in time; check the console window it opened.'
+}
+
 /** Launch the configured start script under the row's `startMode`. Every
  *  caller that starts or restarts the server goes through here, so the mode
  *  and its log path are decided in one place. */
@@ -188,6 +196,12 @@ async function probe(cfg) {
  * log awkward to read with ordinary tools.) A path containing a single quote
  * would break PowerShell's single-quoted literal, so single quotes are doubled
  * the PowerShell way.
+ *
+ * The returned text must be written as **UTF-16LE with a BOM** (see
+ * runDetached). WScript reads a .vbs in the system ANSI code page unless the
+ * file carries that BOM, so a UTF-8 launcher breaks as soon as the install
+ * path contains a non-ASCII character (e.g. a Chinese user name): the path
+ * gets mis-decoded and the launch silently does nothing.
  */
 export function silentLaunchScript(script, logPath) {
   const psPath = script.replace(/'/g, "''")
@@ -239,9 +253,13 @@ function runDetached(script, cwd, { mode = 'window', logPath = '' } = {}) {
     }
     /* Silent mode. The launcher and its log sit beside the script, where the
      * script's own `%~dp0` puts it. A missing directory fails the launch with a
-     * clear error rather than a silent no-start. */
+     * clear error rather than a silent no-start.
+     *
+     * The launcher is written as UTF-16LE with a BOM: WScript reads .vbs in the
+     * system ANSI code page otherwise, and a non-ASCII install path (a Chinese
+     * user name, say) would be mis-decoded and the launch would do nothing. */
     const launcher = `${script}.silent.vbs`
-    writeFile(launcher, silentLaunchScript(script, logPath), 'utf8')
+    writeFile(launcher, '\uFEFF' + silentLaunchScript(script, logPath), 'utf16le')
       .then(() => {
         const ws = spawn('wscript.exe', ['//nologo', launcher], {
           cwd,
@@ -1104,7 +1122,7 @@ export async function apply(ctx, rawConfig) {
           const p = await waitReachable(cfg, 240000)
           lines.push(`Server restarted; reachable: ${p.reachable ? 'yes' : 'no'}`)
           if (!p.reachable) {
-            lines.push('The server did not answer in time; check the console window it opened.')
+            lines.push(startFailureHint(cfg))
           }
         } else {
           lines.push('Server not restarted (applyNow was false).')
@@ -1180,7 +1198,7 @@ export async function apply(ctx, rawConfig) {
         lines.push(`running: ${pids.length > 0 ? 'yes' : 'no'}${pids.length ? ` (pid ${pids.join(', ')})` : ''}`)
         lines.push(`reachable: ${p.reachable ? 'yes' : 'no'}`)
         if (!p.reachable) {
-          lines.push('The server did not answer in time; check the console window it opened.')
+          lines.push(startFailureHint(cfg))
         }
         return lines.join('\n')
       } catch (err) {

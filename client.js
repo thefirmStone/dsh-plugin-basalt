@@ -51,6 +51,7 @@ window.__ModuleLoader__.load({
         started: 'The server started; the model loads in about 40 seconds.',
         stopped: 'The server stopped.',
         startSlow: 'The server did not answer in time; check the console window it opened.',
+        startSlowSilent: 'The server did not answer in time; check the start log beside the start script (silent mode opens no window).',
         notConfigured: 'This row has no configPath, so the install state below is unknown. '
           + 'Add configPath and startScript to the plugin\'s row in the bundle patch.',
         engineUnsupported: 'This card cannot run the Basalt engine',
@@ -218,6 +219,7 @@ window.__ModuleLoader__.load({
         started: '服务已启动，模型约 40 秒后加载完成。',
         stopped: '服务已停止。',
         startSlow: '服务未在规定时间内响应，请查看它打开的窗口。',
+        startSlowSilent: '服务未在规定时间内响应，请查看启动脚本旁的启动日志（静默模式不打开窗口）。',
         notConfigured: '这一行还没填 configPath，下面的「是否已下载」无法判断。'
           + '请在 bundle patch 里给这个插件的行补上 configPath 与 startScript。',
         engineUnsupported: '此显卡无法运行 Basalt 引擎',
@@ -761,7 +763,7 @@ window.__ModuleLoader__.load({
           } else if (data.error) {
             setControlMsg({ kind: 'err', text: data.error })
           } else if (action !== 'stop' && !data.reachable) {
-            setControlMsg({ kind: 'err', text: t('card', 'startSlow') })
+            setControlMsg({ kind: 'err', text: t('card', snap && snap.startMode === 'silent' ? 'startSlowSilent' : 'startSlow') })
           } else {
             setControlMsg({ kind: 'ok', text: action === 'stop'
               ? t('card', 'stopped')
@@ -773,7 +775,7 @@ window.__ModuleLoader__.load({
         } finally {
           setControlling(null)
         }
-      }, [loadSnap])
+      }, [loadSnap, snap])
 
       const loadPlan = useCallback(async (ctx, kvValue, gpu, quant) => {
         setPlanBusy(true)

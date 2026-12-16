@@ -22,6 +22,7 @@
     "started": "The server started; the model loads in about 40 seconds.",
     "stopped": "The server stopped.",
     "startSlow": "The server did not answer in time; check the console window it opened.",
+    "startSlowSilent": "The server did not answer in time; check the start log beside the start script (silent mode opens no window).",
     "notConfigured": "This row has no configPath, so the install state below is unknown. Add configPath and startScript to the plugin's row in the bundle patch.",
     "engineUnsupported": "This card cannot run the Basalt engine"
   },
