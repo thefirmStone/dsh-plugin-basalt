@@ -125,6 +125,19 @@ window.__ModuleLoader__.load({
         'conversation-cache-mibHint': 'Parked conversations kept in RAM.',
         'vision': 'Image input',
         'visionHint': 'dynamic borrows expert slots per image; off disables images.',
+        'serverTitle': 'Server address',
+        'port': 'Listen port',
+        'portHint': 'The port the server listens on; 8080 by default. Saving restarts the server.',
+        'host': 'Bind address',
+        'hostHint': '127.0.0.1 is local only; 0.0.0.0 also serves the LAN.',
+        'addressNote': 'The plugin row\'s endpoint still names the old address until DSH restarts; update it in the bundle patch if you change the port.',
+        'startTitle': 'How the server starts',
+        'startMode': 'Launch mode',
+        'startModeHint': 'Windowed keeps the server\'s own console; silent runs with no window and logs to a file.',
+        'startModeWindow': 'Windowed',
+        'startModeSilent': 'Silent',
+        'startLogNote': 'Silent mode appends the server output to start-basalt.cmd.log beside the start script.',
+        'startModeSaved': 'Launch mode saved; it takes effect on the next start.',
       },
       models: {
         title: 'Models that fit this machine',
@@ -279,6 +292,19 @@ window.__ModuleLoader__.load({
         'conversation-cache-mibHint': '驻留在内存中的会话。',
         'vision': '图片输入',
         'visionHint': 'dynamic 按需借用专家槽位；off 关闭图片。',
+        'serverTitle': '服务地址',
+        'port': '监听端口',
+        'portHint': '服务监听的端口，默认 8080。保存后会重启服务。',
+        'host': '绑定地址',
+        'hostHint': '127.0.0.1 仅本机可访问；0.0.0.0 同时服务局域网。',
+        'addressNote': '插件行里的 endpoint 仍指向旧地址，需重启 DSH 才会更新；改端口后请同步修改 bundle patch 中的 endpoint。',
+        'startTitle': '服务启动方式',
+        'startMode': '启动模式',
+        'startModeHint': '显式启动保留服务自己的控制台窗口；静默启动不打开窗口，日志写入文件。',
+        'startModeWindow': '显式启动',
+        'startModeSilent': '静默启动',
+        'startLogNote': '静默模式会把服务输出追加到启动脚本旁的 start-basalt.cmd.log。',
+        'startModeSaved': '启动方式已保存，下次启动服务时生效。',
       },
       models: {
         title: '本机可运行的模型',
@@ -958,6 +984,22 @@ window.__ModuleLoader__.load({
           }, busy ? t('card', 'refreshing') : t('card', 'refresh')),
         ),
       ))
+
+      /* ---- launch mode: a row config fact, shown on its own cell and not
+       * gated on the server being up, so silent vs windowed is always
+       * visible. ---- */
+      if (snap && snap.startMode) {
+        const silent = snap.startMode === 'silent'
+        blocks.push(h('div', { key: 'startmode-cell' },
+          h('div', { style: S.grid },
+            h('div', { style: S.cell },
+              h('span', { style: S.label }, t('current', 'startMode')),
+              h('span', { style: S.value },
+                silent ? t('current', 'startModeSilent') : t('current', 'startModeWindow')),
+            ),
+          ),
+        ))
+      }
 
       /* ---- server state ---- */
       if (controlMsg) {
