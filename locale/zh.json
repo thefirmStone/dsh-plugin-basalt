@@ -43,6 +43,24 @@
     "drafts": "草稿",
     "parked": "已驻留"
   },
+  "live": {
+    "title": "实时状态",
+    "state": "状态",
+    "loading": "正在加载模型",
+    "loaded": "已加载",
+    "idle": "空闲",
+    "generating": "生成中",
+    "reading": "读取提示词",
+    "unloaded": "已卸载",
+    "starting": "启动中",
+    "offline": "离线",
+    "queued": "排队中",
+    "weights": "正在准备权重",
+    "gib": "已载入",
+    "open": "打开 Basalt 监控页",
+    "error": "实时连接中断，正在重连…",
+    "aria": "模型加载进度"
+  },
   "hardware": {
     "title": "本机硬件",
     "gpu": "显卡",

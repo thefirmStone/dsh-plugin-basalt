@@ -23,7 +23,9 @@ Everything runs on this machine. No request leaves it.
 - **A settings page of its own** (Settings → Basalt): server state with the VRAM/RAM expert split,
   this machine's GPU and VRAM, and a table of model packs that fit with their recommended
   settings, download commands, published scores and pack quality. The listen port and bind
-  address are editable there too (default port 8080); saving restarts the server.
+  address are editable there too (default port 8080); saving restarts the server. A live state
+  section streams Basalt's own `api/state/stream` through the Host, so model loading shows the real
+  percent and GiB reported by the engine while it happens; a button opens Basalt's full monitor page.
 - **Process control.** Start, stop and restart the server through the configured start script, and
   wait until `/health` answers.
 - **Compaction-safe.** The route reports a per-alias context window read from the live server,

@@ -71,6 +71,6 @@
     "dsh": ">=0.2.2-rc.1 <0.4.0-0"
   },
   "scripts": {
-    "test": "node tests/check-banner.mjs && node tests/check-models.mjs && node tests/check-patch.mjs && node tests/check-rank.mjs && node tests/check-scores.mjs && node tests/check-community.mjs && node tests/check-filters.mjs && node tests/check-community-live.mjs && node tests/check-kv.mjs && node tests/check-kvfit.mjs && node tests/check-slots.mjs && node tests/check-discovery.mjs && node tests/check-switch.mjs && node tests/check-port.mjs && node tests/check-startmode.mjs && node tests/check-silent-launch.mjs && node tests/check-locale-parity.mjs"
+    "test": "node tests/check-banner.mjs && node tests/check-models.mjs && node tests/check-patch.mjs && node tests/check-rank.mjs && node tests/check-scores.mjs && node tests/check-community.mjs && node tests/check-filters.mjs && node tests/check-community-live.mjs && node tests/check-kv.mjs && node tests/check-kvfit.mjs && node tests/check-slots.mjs && node tests/check-discovery.mjs && node tests/check-switch.mjs && node tests/check-port.mjs && node tests/check-startmode.mjs && node tests/check-silent-launch.mjs && node tests/check-locale-parity.mjs && node tests/check-live-stream.mjs"
   }
 }

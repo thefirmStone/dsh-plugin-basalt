@@ -73,6 +73,24 @@ window.__ModuleLoader__.load({
         drafts: 'drafts',
         parked: 'parked',
       },
+      live: {
+        title: 'Live state',
+        state: 'State',
+        loading: 'Loading model',
+        loaded: 'Loaded',
+        idle: 'Idle',
+        generating: 'Generating',
+        reading: 'Reading prompt',
+        unloaded: 'Unloaded',
+        starting: 'Starting',
+        offline: 'Offline',
+        queued: 'queued',
+        weights: 'Preparing weights',
+        gib: 'loaded',
+        open: 'Open Basalt monitor',
+        error: 'Live stream interrupted; reconnecting…',
+        aria: 'Model loading progress',
+      },
       hardware: {
         title: 'This machine',
         gpu: 'GPU',
@@ -241,6 +259,24 @@ window.__ModuleLoader__.load({
         loading: '加载中…',
         drafts: '草稿',
         parked: '已驻留',
+      },
+      live: {
+        title: '实时状态',
+        state: '状态',
+        loading: '正在加载模型',
+        loaded: '已加载',
+        idle: '空闲',
+        generating: '生成中',
+        reading: '读取提示词',
+        unloaded: '已卸载',
+        starting: '启动中',
+        offline: '离线',
+        queued: '排队中',
+        weights: '正在准备权重',
+        gib: '已载入',
+        open: '打开 Basalt 监控页',
+        error: '实时连接中断，正在重连…',
+        aria: '模型加载进度',
       },
       hardware: {
         title: '本机硬件',
@@ -695,6 +731,11 @@ window.__ModuleLoader__.load({
 
       const [snap, setSnap] = useState(null)
       const [plan, setPlan] = useState(null)
+      /* Basalt's live state stream, proxied by the Host. The snapshot poll is
+       * still the source for the full status grid; this stream is for the
+       * fast-changing model-loading progress and request phase. */
+      const [live, setLive] = useState(null)
+      const [liveError, setLiveError] = useState(null)
       const [busy, setBusy] = useState(false)
       const [planBusy, setPlanBusy] = useState(false)
       const [error, setError] = useState(null)
@@ -947,6 +988,43 @@ window.__ModuleLoader__.load({
         }
       }, [loadSnap, loadCurrent])
 
+      /* The live state stream gives sub-second loading progress (percent and
+       * GiB) while the engine is loading weights. A broken stream is not fatal:
+       * the ordinary snapshot poll keeps the rest of the page working. */
+      useEffect(() => {
+        if (typeof EventSource === 'undefined') return undefined
+        const es = new EventSource('/plugin-basalt/state-stream')
+        const onState = (e) => {
+          try {
+            const data = JSON.parse(e.data)
+            const lv = data.live || {}
+            setLive({
+              state: lv.state || null,
+              load: lv.load || null,
+              queued: Number.isFinite(lv.queued) ? lv.queued : null,
+              model: data.engine && data.engine.model ? data.engine.model : null,
+            })
+            setLiveError(null)
+          } catch (err) {
+            setLiveError(err.message)
+          }
+        }
+        const onPluginError = (e) => {
+          let info = null
+          try { info = JSON.parse(e.data) } catch { /* keep the generic message */ }
+          setLiveError(info && (info.error || (info.status ? `HTTP ${info.status}` : null)))
+        }
+        const onError = () => setLiveError('reconnecting')
+        es.addEventListener('state', onState)
+        es.addEventListener('plugin-error', onPluginError)
+        es.onerror = onError
+        return () => {
+          es.removeEventListener('state', onState)
+          es.removeEventListener('plugin-error', onPluginError)
+          es.close()
+        }
+      }, [])
+
       /* The context box starts on the value the running server reports, so the
        * plan describes this machine rather than a default. A context the user
        * has already changed is left alone. */
@@ -966,6 +1044,17 @@ window.__ModuleLoader__.load({
       const last = snap && snap.lastTimings
       const experts = snap && snap.experts
       const machine = plan && plan.machine
+      /* Live stream values are copied out of the event only when it arrives;
+       * unknown engine states are shown as-is rather than invented. */
+      const currentLiveState = live && live.state ? live.state : null
+      const liveLoad = live && live.load ? live.load : null
+      const livePercent = liveLoad && Number.isFinite(liveLoad.percent) ? liveLoad.percent : null
+      const liveGiB = liveLoad && Number.isFinite(liveLoad.gib) ? liveLoad.gib : null
+      const monitorUrl = snap && snap.endpoint ? snap.endpoint.replace(/\/+$/, '') + '/' : null
+      const liveStateLabel = (s) => {
+        const known = { loading: 'loading', loaded: 'loaded', idle: 'idle', generating: 'generating', reading: 'reading', unloaded: 'unloaded', starting: 'starting' }
+        return s && known[s] ? t('live', known[s]) : (s || '—')
+      }
       const models = (plan && plan.models) || []
 
       const blocks = []
@@ -1043,6 +1132,61 @@ window.__ModuleLoader__.load({
                 silent ? t('current', 'startModeSilent') : t('current', 'startModeWindow')),
             ),
           ),
+        ))
+      }
+
+      /* ---- live state: sub-second loading progress from Basalt's own
+       * state stream, proxied by the Host route. ---- */
+      if (currentLiveState || liveError) {
+        const loading = currentLiveState === 'loading'
+        const cells = [[t('live', 'state'), liveStateLabel(currentLiveState)]]
+        if (live && live.model) cells.push([t('status', 'model'), live.model])
+        if (live && Number.isFinite(live.queued) && live.queued > 0) {
+          cells.push([t('live', 'queued'), String(live.queued)])
+        }
+        blocks.push(h('div', { key: 'live' },
+          h('div', { style: S.sectionTitle }, t('live', 'title')),
+          h('div', { style: S.grid },
+            ...cells.map(([label, value], i) =>
+              h('div', { style: S.cell, key: `lv${i}` },
+                h('span', { style: S.label }, label),
+                h('span', { style: S.value }, String(value)),
+              ),
+            ),
+          ),
+          loading && livePercent !== null
+            ? h('div', {
+                style: S.bar,
+                role: 'img',
+                'aria-label': `${t('live', 'aria')} ${Math.round(livePercent)}%`,
+              },
+                h('div', {
+                  style: {
+                    width: `${Math.max(0, Math.min(100, livePercent))}%`,
+                    background: '#58a6ff',
+                  },
+                }),
+              )
+            : null,
+          loading
+            ? h('div', { style: { ...S.note, fontSize: '11px', marginTop: '4px' } },
+                livePercent === null
+                  ? `${t('live', 'weights')}…`
+                  : `${Math.round(livePercent)}%` +
+                    (liveGiB !== null ? ` · ${t('live', 'gib')} ${g(liveGiB, 1)} GiB` : ''),
+              )
+            : null,
+          liveError
+            ? h('div', { style: { ...S.warn, marginTop: '6px' } }, t('live', 'error'))
+            : null,
+          h('button', {
+            type: 'button',
+            style: { ...S.button, marginTop: '8px' },
+            disabled: !monitorUrl,
+            onClick: () => {
+              if (monitorUrl) window.open(monitorUrl, '_blank', 'noopener,noreferrer')
+            },
+          }, t('live', 'open')),
         ))
       }
 

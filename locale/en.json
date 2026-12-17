@@ -43,6 +43,24 @@
     "drafts": "drafts",
     "parked": "parked"
   },
+  "live": {
+    "title": "Live state",
+    "state": "State",
+    "loading": "Loading model",
+    "loaded": "Loaded",
+    "idle": "Idle",
+    "generating": "Generating",
+    "reading": "Reading prompt",
+    "unloaded": "Unloaded",
+    "starting": "Starting",
+    "offline": "Offline",
+    "queued": "queued",
+    "weights": "Preparing weights",
+    "gib": "loaded",
+    "open": "Open Basalt monitor",
+    "error": "Live stream interrupted; reconnecting…",
+    "aria": "Model loading progress"
+  },
   "hardware": {
     "title": "This machine",
     "gpu": "GPU",

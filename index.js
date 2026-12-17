@@ -11,6 +11,7 @@
  */
 import { readFile, writeFile, access } from 'node:fs/promises'
 import { readFileSync, statSync } from 'node:fs'
+import { once } from 'node:events'
 import { spawn } from 'node:child_process'
 import { constants as FS } from 'node:fs'
 import { homedir } from 'node:os'
@@ -1475,6 +1476,68 @@ export async function apply(ctx, rawConfig) {
         }
       },
     }), 'basalt: snapshot route')
+
+    /* Basalt's own web page reads a Server-Sent Events stream for live state.
+     * The DSH settings page cannot call 127.0.0.1:8080 directly (different
+     * origin), so proxy that stream through the Host under the plugin's own
+     * authenticated route. Frames are forwarded verbatim, including the
+     * `event: state` name the client listens for. */
+    child.effect(() => server.register({
+      path: '/plugin-basalt/state-stream',
+      kind: 'exact',
+      async handler(req, res) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8' })
+          res.end(JSON.stringify({ error: 'GET only' }))
+          return
+        }
+        const ac = new AbortController()
+        const abort = () => ac.abort()
+        req.on('close', abort)
+        try {
+          const upstream = await fetch(`${cfg.endpoint}/api/state/stream`, {
+            signal: ac.signal,
+            headers: { Accept: 'text/event-stream' },
+          })
+          if (!upstream.ok || !upstream.body) {
+            res.writeHead(200, {
+              'Content-Type': 'text/event-stream; charset=utf-8',
+              'Cache-Control': 'no-cache, no-transform',
+              Connection: 'keep-alive',
+            })
+            res.write(`event: plugin-error\ndata: ${JSON.stringify({ status: upstream.status })}\n\n`)
+            res.end()
+            return
+          }
+          res.writeHead(200, {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache, no-transform',
+            Connection: 'keep-alive',
+            'X-Accel-Buffering': 'no',
+          })
+          const reader = upstream.body.getReader()
+          const decoder = new TextDecoder()
+          while (!ac.signal.aborted) {
+            const { value, done } = await reader.read()
+            if (done) break
+            const chunk = decoder.decode(value, { stream: true })
+            if (!chunk) continue
+            /* Respect backpressure so a slow browser cannot grow an unbounded
+             * buffer while the engine emits a 20 KB snapshot every second. */
+            if (!res.write(chunk)) await once(res, 'drain')
+          }
+        } catch (err) {
+          if (!ac.signal.aborted) {
+            try {
+              res.write(`event: plugin-error\ndata: ${JSON.stringify({ error: err.message })}\n\n`)
+            } catch { /* the browser may already be gone */ }
+          }
+        } finally {
+          req.off('close', abort)
+          try { res.end() } catch { /* already closed */ }
+        }
+      },
+    }), 'basalt: state stream route')
 
     child.effect(() => server.register({
       path: '/plugin-basalt/plan',
