@@ -202,7 +202,6 @@
     "title": "Terms and docs",
     "open": "Show terms and docs",
     "close": "Hide terms and docs",
-    "doc": "Detailed description",
     "intro": "Short meanings for the fields on this page. Values shown in the page always come from the server or the config file.",
     "kv": "KV cache: the attention cache. Lower precision uses less VRAM; int8 is half of fp16.",
     "expert": "Experts in VRAM: how many of the MoE expert tables fit on the GPU; the rest spill to RAM or disk and slow decoding.",

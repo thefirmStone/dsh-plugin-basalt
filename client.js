@@ -234,7 +234,6 @@ window.__ModuleLoader__.load({
         title: 'Terms and docs',
         open: 'Show terms and docs',
         close: 'Hide terms and docs',
-        doc: 'Detailed description',
         intro: 'Short meanings for the fields on this page. Values shown in the page always come from the server or the config file.',
         kv: 'KV cache: the attention cache. Lower precision uses less VRAM; int8 is half of fp16.',
         expert: 'Experts in VRAM: how many of the MoE expert tables fit on the GPU; the rest spill to RAM or disk and slow decoding.',
@@ -452,7 +451,6 @@ window.__ModuleLoader__.load({
         title: '术语与文档',
         open: '显示术语与文档',
         close: '收起术语与文档',
-        doc: '详细说明',
         intro: '本页字段的简要含义。页面里显示的一切数值都来自服务器或配置文件。',
         kv: 'KV 缓存：注意力缓存。精度越低显存占用越少；int8 是 fp16 的一半。',
         expert: '专家留在显存：MoE 专家表中有多少能放进显卡；其余溢出到内存或磁盘，会拖慢生成。',
@@ -1259,9 +1257,6 @@ window.__ModuleLoader__.load({
         }, `${t('current', 'unsavedCount')}: ${dirtyCount}`))
       }
       {
-        const docUrl = String(activeLocaleId(hostLocale)).toLowerCase().startsWith('zh')
-          ? 'https://github.com/thefirmStone/dsh-plugin-basalt/blob/main/docs/DETAIL.zh.md'
-          : 'https://github.com/thefirmStone/dsh-plugin-basalt/blob/main/docs/DETAIL.md'
         const helpKeys = ['kv', 'expert', 'drafter', 'spec', 'ple', 'vision']
         blocks.push(h('div', { key: 'help' },
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
@@ -1271,12 +1266,6 @@ window.__ModuleLoader__.load({
               'aria-expanded': showHelp ? 'true' : 'false',
               onClick: () => setShowHelp(!showHelp),
             }, showHelp ? t('help', 'close') : t('help', 'open')),
-            h('a', {
-              href: docUrl,
-              target: '_blank',
-              rel: 'noreferrer',
-              style: { ...S.buttonSmall, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' },
-            }, t('help', 'doc')),
           ),
           showHelp
             ? h('div', { style: { ...S.cell, marginTop: '8px', gap: '6px' } },

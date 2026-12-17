@@ -64,9 +64,9 @@ ok(!client.includes("setServerMsg({ kind: 'err', text: 'Port must be an integer"
   'the two hard-coded English errors now go through the locale service')
 ok(client.includes("t('current', 'invalidPort')") && client.includes("t('current', 'nothingToSave')"),
   'invalidPort and nothingToSave are used')
-ok(client.includes("t('help', 'open')") && client.includes("t('help', 'doc')") &&
-   client.includes('DETAIL.zh.md'),
-  'a terms/documentation entry is rendered, with the Chinese detail link')
+ok(client.includes("t('help', 'open')") && client.includes("t('help', 'close')") &&
+   !client.includes('DETAIL.zh.md') && !client.includes('DETAIL.md'),
+  'the glossary toggle is rendered; the low-value detail-doc link is gone')
 ok(client.includes("const helpKeys = ['kv', 'expert', 'drafter', 'spec', 'ple', 'vision']") &&
    client.includes("t('help', k)"),
   'the glossary explains KV cache and expert placement')
@@ -84,7 +84,7 @@ for (const k of ['invalidPort', 'nothingToSave', 'showAdvanced', 'hideAdvanced',
 for (const k of ['title', 'cancel', 'apply', 'saveRestart', 'stop', 'restart']) {
   ok(en.confirm && zh.confirm && en.confirm[k] && zh.confirm[k], `confirm.${k} translated in both locales`)
 }
-for (const k of ['title', 'open', 'close', 'doc', 'kv', 'expert', 'drafter', 'spec', 'ple', 'vision']) {
+for (const k of ['title', 'open', 'close', 'kv', 'expert', 'drafter', 'spec', 'ple', 'vision']) {
   ok(en.help && zh.help && en.help[k] && zh.help[k], `help.${k} translated in both locales`)
 }
 
