@@ -225,6 +225,7 @@ window.__ModuleLoader__.load({
       confirm: {
         title: 'Confirm action',
         cancel: 'Cancel',
+        ok: 'Confirm',
         apply: 'Write the recommended settings and restart the server? The current model unloads.',
         saveRestart: 'Save the configuration and restart the server? The current model unloads.',
         stop: 'Stop the Basalt server? Loaded models will be unloaded.',
@@ -442,6 +443,7 @@ window.__ModuleLoader__.load({
       confirm: {
         title: '确认操作',
         cancel: '取消',
+        ok: '确认',
         apply: '把该模型的推荐设置写入配置并重启服务？当前模型会卸载。',
         saveRestart: '保存配置并重启服务？当前模型会卸载。',
         stop: '停止 Basalt 服务？已加载的模型会被卸载。',
@@ -1244,7 +1246,7 @@ window.__ModuleLoader__.load({
                 setConfirmAction(null)
                 a.run()
               },
-            }, t('confirm', 'title')),
+            }, t('confirm', 'ok')),
           ),
         ))
       }
@@ -2035,7 +2037,7 @@ window.__ModuleLoader__.load({
                 `${g(f.ramNeededGiB, 1)} GiB`),
               h('td', { style: S.td }, speedCell),
               h('td', { style: S.td },
-                h('span', { style: f.fits ? S.ok : S.error },
+                h('span', { style: f.fits ? S.ok : S.warn },
                   f.fits ? t('models', 'fits') : t('models', 'doesNotFit')),
                 f.warnings && f.warnings.length
                   ? h('div', { style: { ...S.note, fontSize: '11px' } }, f.warnings[0])

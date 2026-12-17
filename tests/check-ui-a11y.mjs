@@ -81,9 +81,12 @@ ok(client.includes("t('current', 'startModeReloading')"),
 for (const k of ['invalidPort', 'nothingToSave', 'showAdvanced', 'hideAdvanced', 'unsavedCount', 'startModeReloading']) {
   ok(en.current && zh.current && en.current[k] && zh.current[k], `current.${k} translated in both locales`)
 }
-for (const k of ['title', 'cancel', 'apply', 'saveRestart', 'stop', 'restart']) {
+for (const k of ['title', 'cancel', 'ok', 'apply', 'saveRestart', 'stop', 'restart']) {
   ok(en.confirm && zh.confirm && en.confirm[k] && zh.confirm[k], `confirm.${k} translated in both locales`)
 }
+ok(client.includes("t('confirm', 'ok')"), 'the confirm button has its own verb label, not the dialog title')
+ok(client.includes("f.fits ? S.ok : S.warn"),
+  '"does not fit" is a warning colour, not the error colour')
 for (const k of ['title', 'open', 'close', 'kv', 'expert', 'drafter', 'spec', 'ple', 'vision']) {
   ok(en.help && zh.help && en.help[k] && zh.help[k], `help.${k} translated in both locales`)
 }
