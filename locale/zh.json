@@ -24,7 +24,8 @@
     "startSlow": "服务未在规定时间内响应，请查看它打开的窗口。",
     "startSlowSilent": "服务未在规定时间内响应，请查看启动脚本旁的启动日志（静默模式不打开窗口）。",
     "notConfigured": "这一行还没填 configPath，下面的「是否已下载」无法判断。请在 bundle patch 里给这个插件的行补上 configPath 与 startScript。",
-    "engineUnsupported": "此显卡无法运行 Basalt 引擎"
+    "engineUnsupported": "此显卡无法运行 Basalt 引擎",
+    "errorPrefix": "错误"
   },
   "status": {
     "model": "模型",
@@ -127,7 +128,14 @@
     "startModeSilent": "静默启动",
     "startLogNote": "静默模式会把服务输出追加到启动脚本旁的 start-basalt.cmd.log。",
     "startModeSaved": "启动方式已保存，下次启动服务时生效。",
-    "startModeSave": "保存启动方式"
+    "startModeSave": "保存启动方式",
+    "invalidPort": "端口必须是 1 到 65535 之间的整数。",
+    "nothingToSave": "没有可保存的更改。",
+    "advanced": "高级设置",
+    "showAdvanced": "显示高级设置",
+    "hideAdvanced": "隐藏高级设置",
+    "unsavedCount": "未保存区块",
+    "startModeReloading": "正在保存启动方式，设置页即将重新加载…"
   },
   "models": {
     "title": "本机可运行的模型",
@@ -177,6 +185,31 @@
     "quantSource": "jesdga 包卡片（hf-mirror.com）",
     "quantTop1": "与参考 BF16 的 top-1 一致率",
     "modelQuality": "模型质量",
-    "modelQualityNote": "发布者自家 benchmark 的均分；各家题集不同，仅作参考、不构成排名"
+    "modelQualityNote": "发布者自家 benchmark 的均分；各家题集不同，仅作参考、不构成排名",
+    "filterDisabled": "社区实测里没有该筛选项，因此无法进一步收窄。",
+    "detailsShow": "展开模型详情",
+    "detailsHide": "收起模型详情"
+  },
+  "confirm": {
+    "title": "确认操作",
+    "cancel": "取消",
+    "apply": "把该模型的推荐设置写入配置并重启服务？当前模型会卸载。",
+    "saveRestart": "保存配置并重启服务？当前模型会卸载。",
+    "stop": "停止 Basalt 服务？已加载的模型会被卸载。",
+    "restart": "重启 Basalt 服务？当前模型会卸载。"
+  },
+  "help": {
+    "title": "术语与文档",
+    "open": "显示术语与文档",
+    "close": "收起术语与文档",
+    "doc": "详细说明",
+    "intro": "本页字段的简要含义。页面里显示的一切数值都来自服务器或配置文件。",
+    "kv": "KV 缓存：注意力缓存。精度越低显存占用越少；int8 是 fp16 的一半。",
+    "expert": "专家留在显存：MoE 专家表中有多少能放进显卡；其余溢出到内存或磁盘，会拖慢生成。",
+    "drafter": "草稿器：推测解码用的草稿模型。dflash2 更适合结构化输出，mtp 更适合散文。",
+    "spec": "草稿窗口：每个草稿窗口验证多少 token；0 关闭草稿。",
+    "ple": "n-gram 表（ple-io）：n-gram 表放在哪里。ram 读得更快；direct 从磁盘读取。",
+    "vision": "图片输入：dynamic 按图片借用专家槽位；off 关闭图片。cpu 和 0 是引擎特定值。",
+    "visionValues": "cpu 走 CPU 路径；0 是引擎的数值关闭值。"
   }
 }

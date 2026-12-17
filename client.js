@@ -55,6 +55,7 @@ window.__ModuleLoader__.load({
         notConfigured: 'This row has no configPath, so the install state below is unknown. '
           + 'Add configPath and startScript to the plugin\'s row in the bundle patch.',
         engineUnsupported: 'This card cannot run the Basalt engine',
+        errorPrefix: 'Error',
       },
       status: {
         model: 'Model',
@@ -158,6 +159,13 @@ window.__ModuleLoader__.load({
         'startLogNote': 'Silent mode appends the server output to start-basalt.cmd.log beside the start script.',
         'startModeSaved': 'Launch mode saved; it takes effect on the next start.',
         'startModeSave': 'Save launch mode',
+        'invalidPort': 'Port must be an integer between 1 and 65535.',
+        'nothingToSave': 'Nothing to save.',
+        'advanced': 'Advanced',
+        'showAdvanced': 'Show advanced settings',
+        'hideAdvanced': 'Hide advanced settings',
+        'unsavedCount': 'Unsaved sections',
+        'startModeReloading': 'Saving launch mode; the settings page will reload…',
       },
       models: {
         title: 'Models that fit this machine',
@@ -210,6 +218,31 @@ window.__ModuleLoader__.load({
         quantTop1: 'top-1 vs reference BF16',
         modelQuality: 'Model quality',
         modelQualityNote: 'mean of the publisher’s own benchmark scores; benchmark sets differ per card, so this is indicative, not a ranking',
+        filterDisabled: 'No community runs contain this filter, so it cannot be narrowed.',
+        detailsShow: 'Show model details',
+        detailsHide: 'Hide model details',
+      },
+      confirm: {
+        title: 'Confirm action',
+        cancel: 'Cancel',
+        apply: 'Write the recommended settings and restart the server? The current model unloads.',
+        saveRestart: 'Save the configuration and restart the server? The current model unloads.',
+        stop: 'Stop the Basalt server? Loaded models will be unloaded.',
+        restart: 'Restart the Basalt server? The current model unloads.',
+      },
+      help: {
+        title: 'Terms and docs',
+        open: 'Show terms and docs',
+        close: 'Hide terms and docs',
+        doc: 'Detailed description',
+        intro: 'Short meanings for the fields on this page. Values shown in the page always come from the server or the config file.',
+        kv: 'KV cache: the attention cache. Lower precision uses less VRAM; int8 is half of fp16.',
+        expert: 'Experts in VRAM: how many of the MoE expert tables fit on the GPU; the rest spill to RAM or disk and slow decoding.',
+        drafter: 'Drafter: the draft model used for speculative decoding. dflash2 suits structured output; mtp suits prose.',
+        spec: 'Draft window: tokens verified per drafting window; 0 disables drafting.',
+        ple: 'n-gram table (ple-io): where the n-gram table lives. ram reads faster; direct reads from disk.',
+        vision: 'Image input: dynamic borrows expert slots per image; off disables images. cpu and 0 are engine-specific values.',
+        visionValues: "cpu uses the CPU path; 0 is the engine's numeric off value.",
       },
     }
 
@@ -242,6 +275,7 @@ window.__ModuleLoader__.load({
         notConfigured: '这一行还没填 configPath，下面的「是否已下载」无法判断。'
           + '请在 bundle patch 里给这个插件的行补上 configPath 与 startScript。',
         engineUnsupported: '此显卡无法运行 Basalt 引擎',
+        errorPrefix: '错误',
       },
       status: {
         model: '模型',
@@ -345,6 +379,13 @@ window.__ModuleLoader__.load({
         'startLogNote': '静默模式会把服务输出追加到启动脚本旁的 start-basalt.cmd.log。',
         'startModeSaved': '启动方式已保存，下次启动服务时生效。',
         'startModeSave': '保存启动方式',
+        'invalidPort': '端口必须是 1 到 65535 之间的整数。',
+        'nothingToSave': '没有可保存的更改。',
+        'advanced': '高级设置',
+        'showAdvanced': '显示高级设置',
+        'hideAdvanced': '隐藏高级设置',
+        'unsavedCount': '未保存区块',
+        'startModeReloading': '正在保存启动方式，设置页即将重新加载…',
       },
       models: {
         title: '本机可运行的模型',
@@ -395,6 +436,31 @@ window.__ModuleLoader__.load({
         quantTop1: '与参考 BF16 的 top-1 一致率',
         modelQuality: '模型质量',
         modelQualityNote: '发布者自家 benchmark 的均分；各家题集不同，仅作参考、不构成排名',
+        filterDisabled: '社区实测里没有该筛选项，因此无法进一步收窄。',
+        detailsShow: '展开模型详情',
+        detailsHide: '收起模型详情',
+      },
+      confirm: {
+        title: '确认操作',
+        cancel: '取消',
+        apply: '把该模型的推荐设置写入配置并重启服务？当前模型会卸载。',
+        saveRestart: '保存配置并重启服务？当前模型会卸载。',
+        stop: '停止 Basalt 服务？已加载的模型会被卸载。',
+        restart: '重启 Basalt 服务？当前模型会卸载。',
+      },
+      help: {
+        title: '术语与文档',
+        open: '显示术语与文档',
+        close: '收起术语与文档',
+        doc: '详细说明',
+        intro: '本页字段的简要含义。页面里显示的一切数值都来自服务器或配置文件。',
+        kv: 'KV 缓存：注意力缓存。精度越低显存占用越少；int8 是 fp16 的一半。',
+        expert: '专家留在显存：MoE 专家表中有多少能放进显卡；其余溢出到内存或磁盘，会拖慢生成。',
+        drafter: '草稿器：推测解码用的草稿模型。dflash2 更适合结构化输出，mtp 更适合散文。',
+        spec: '草稿窗口：每个草稿窗口验证多少 token；0 关闭草稿。',
+        ple: 'n-gram 表（ple-io）：n-gram 表放在哪里。ram 读得更快；direct 从磁盘读取。',
+        vision: '图片输入：dynamic 按图片借用专家槽位；off 关闭图片。cpu 和 0 是引擎特定值。',
+        visionValues: 'cpu 走 CPU 路径；0 是引擎的数值关闭值。',
       },
     }
 
@@ -459,9 +525,8 @@ window.__ModuleLoader__.load({
       sub: {
         fontSize: '12px',
         color: 'var(--dsw-alias-text-secondary, inherit)',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
+        overflowWrap: 'anywhere',
+        whiteSpace: 'normal',
       },
       sectionTitle: {
         fontSize: '11px',
@@ -570,7 +635,7 @@ window.__ModuleLoader__.load({
         color: 'var(--dsw-alias-text-secondary, inherit)',
         marginLeft: '6px',
       },
-      error: { fontSize: '12px', color: '#d29922' },
+      error: { fontSize: '12px', color: '#f85149' },
       warn: { fontSize: '12px', color: '#d29922' },
       ok: { fontSize: '12px', color: '#3fb950' },
       selectSmall: {
@@ -729,6 +794,18 @@ window.__ModuleLoader__.load({
         t = makeT(activeLocaleId(hostLocale))
       }
 
+      /* One notice renderer for every async result: success is announced
+       * politely, errors assertively, and both keep command output readable. */
+      const notice = (kind, text, key) => h('div', {
+        key,
+        role: kind === 'ok' ? 'status' : 'alert',
+        'aria-live': kind === 'ok' ? 'polite' : 'assertive',
+        style: {
+          ...(kind === 'ok' ? S.ok : S.error),
+          whiteSpace: 'pre-wrap',
+        },
+      }, kind === 'ok' ? text : `${t('card', 'errorPrefix')}: ${text}`)
+
       const [snap, setSnap] = useState(null)
       const [plan, setPlan] = useState(null)
       /* Basalt's live state stream, proxied by the Host. The snapshot poll is
@@ -773,6 +850,14 @@ window.__ModuleLoader__.load({
       const [startModeSaving, setStartModeSaving] = useState(false)
       const [startModeMsg, setStartModeMsg] = useState(null)
       const startModeTouched = useRef(false)
+      /* Supporting UI state for the design pass: progressive disclosure,
+       * in-panel confirmations, and a visible dirty-section count. */
+      const [showAdvanced, setShowAdvanced] = useState(false)
+      const [showHelp, setShowHelp] = useState(false)
+      const [confirmAction, setConfirmAction] = useState(null)
+      const askConfirm = useCallback((kind, run) => setConfirmAction({ kind, run }), [])
+      const dirtyCount = (draftTouched.current ? 1 : 0) +
+        (serverTouched.current ? 1 : 0) + (startModeTouched.current ? 1 : 0)
       const alive = useRef(true)
 
       const loadSnap = useCallback(async () => {
@@ -790,8 +875,10 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      /* Start, stop, or restart the server from the page. */
-      const runControl = useCallback(async (action) => {
+      /* Start, stop, or restart the server from the page. Stop and restart
+       * unload the model, so they ask through the page instead of acting at
+       * once; start remains a single low-risk click. */
+      const doControl = useCallback(async (action) => {
         setControlling(action)
         setControlMsg(null)
         try {
@@ -819,6 +906,13 @@ window.__ModuleLoader__.load({
           setControlling(null)
         }
       }, [loadSnap, snap])
+      const runControl = useCallback((action) => {
+        if (action === 'stop' || action === 'restart') {
+          askConfirm(action, () => doControl(action))
+        } else {
+          doControl(action)
+        }
+      }, [askConfirm, doControl])
 
       const loadPlan = useCallback(async (ctx, kvValue, gpu, quant) => {
         setPlanBusy(true)
@@ -874,7 +968,7 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      const saveCurrent = useCallback(async () => {
+      const doSaveCurrent = useCallback(async () => {
         setSaving(true)
         setSaveMsg(null)
         try {
@@ -900,10 +994,13 @@ window.__ModuleLoader__.load({
           setSaving(false)
         }
       }, [draft, loadSnap, loadCurrent])
+      /* Writing config and restarting unloads the model; confirm first. */
+      const saveCurrent = useCallback(() => askConfirm('saveRestart', doSaveCurrent),
+        [askConfirm, doSaveCurrent])
 
       /* Save the server address (port / bind host). Same route as the model
        * settings; the host rebuilds its probe endpoint from the saved file. */
-      const saveServer = useCallback(async () => {
+      const doSaveServer = useCallback(async () => {
         setServerSaving(true)
         setServerMsg(null)
         try {
@@ -911,7 +1008,7 @@ window.__ModuleLoader__.load({
           if (serverDraft.port !== '') {
             const n = Number(serverDraft.port)
             if (!Number.isInteger(n) || n < 1 || n > 65535) {
-              setServerMsg({ kind: 'err', text: 'Port must be an integer between 1 and 65535.' })
+              setServerMsg({ kind: 'err', text: t('current', 'invalidPort') })
               setServerSaving(false)
               return
             }
@@ -919,7 +1016,7 @@ window.__ModuleLoader__.load({
           }
           if (serverDraft.host.trim()) server.host = serverDraft.host.trim()
           if (Object.keys(server).length === 0) {
-            setServerMsg({ kind: 'err', text: 'Nothing to save.' })
+            setServerMsg({ kind: 'err', text: t('current', 'nothingToSave') })
             setServerSaving(false)
             return
           }
@@ -944,7 +1041,9 @@ window.__ModuleLoader__.load({
         } finally {
           setServerSaving(false)
         }
-      }, [serverDraft, loadSnap, loadCurrent])
+      }, [serverDraft, loadSnap, loadCurrent, t])
+      const saveServer = useCallback(() => askConfirm('saveRestart', doSaveServer),
+        [askConfirm, doSaveServer])
 
       /* Save the launch mode. The Host persists it into this plugin's row
        * through the configEditor, which hot-reloads the plugin with the new
@@ -965,10 +1064,14 @@ window.__ModuleLoader__.load({
             setStartModeMsg({ kind: 'err', text: data.error })
           } else {
             startModeTouched.current = false
-            setStartModeMsg({ kind: 'ok', text: t('current', 'startModeSaved') })
+            setStartModeMsg({ kind: 'ok', text: t('current', 'startModeReloading') })
             /* The edit reloads the plugin: its routes and snapshot come back
              * with the new value. Reload both views after the reload settles. */
-            setTimeout(() => { loadSnap(); loadCurrent() }, 600)
+            setTimeout(() => {
+              setStartModeMsg({ kind: 'ok', text: t('current', 'startModeSaved') })
+              loadSnap()
+              loadCurrent()
+            }, 600)
           }
         } catch (err) {
           setStartModeMsg({ kind: 'err', text: err.message })
@@ -1119,19 +1222,69 @@ window.__ModuleLoader__.load({
         ),
       ))
 
-      /* ---- launch mode: a row config fact, shown on its own cell and not
-       * gated on the server being up, so silent vs windowed is always
-       * visible. ---- */
-      if (snap && snap.startMode) {
-        const silent = snap.startMode === 'silent'
-        blocks.push(h('div', { key: 'startmode-cell' },
-          h('div', { style: S.grid },
-            h('div', { style: S.cell },
-              h('span', { style: S.label }, t('current', 'startMode')),
-              h('span', { style: S.value },
-                silent ? t('current', 'startModeSilent') : t('current', 'startModeWindow')),
-            ),
+      /* ---- confirmations, dirty state, and discoverable help ---- */
+      if (confirmAction) {
+        const a = confirmAction
+        blocks.push(h('div', {
+          key: 'confirm',
+          style: { ...S.cell, borderColor: '#d29922', gap: '6px' },
+          role: 'alertdialog',
+          'aria-label': t('confirm', 'title'),
+        },
+          h('span', { style: S.label }, t('confirm', 'title')),
+          h('div', { style: S.note }, t('confirm', a.kind)),
+          h('div', { style: { display: 'flex', gap: '8px' } },
+            h('button', {
+              type: 'button',
+              style: S.buttonSmall,
+              onClick: () => setConfirmAction(null),
+            }, t('confirm', 'cancel')),
+            h('button', {
+              type: 'button',
+              style: { ...S.buttonSmall, borderColor: '#d29922' },
+              onClick: () => {
+                setConfirmAction(null)
+                a.run()
+              },
+            }, t('confirm', 'title')),
           ),
+        ))
+      }
+      if (dirtyCount > 0) {
+        blocks.push(h('div', {
+          key: 'dirty',
+          style: { ...S.warn, marginBottom: '6px' },
+          role: 'status',
+          'aria-live': 'polite',
+        }, `${t('current', 'unsavedCount')}: ${dirtyCount}`))
+      }
+      {
+        const docUrl = String(activeLocaleId(hostLocale)).toLowerCase().startsWith('zh')
+          ? 'https://github.com/thefirmStone/dsh-plugin-basalt/blob/main/docs/DETAIL.zh.md'
+          : 'https://github.com/thefirmStone/dsh-plugin-basalt/blob/main/docs/DETAIL.md'
+        const helpKeys = ['kv', 'expert', 'drafter', 'spec', 'ple', 'vision']
+        blocks.push(h('div', { key: 'help' },
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+            h('button', {
+              type: 'button',
+              style: S.buttonSmall,
+              'aria-expanded': showHelp ? 'true' : 'false',
+              onClick: () => setShowHelp(!showHelp),
+            }, showHelp ? t('help', 'close') : t('help', 'open')),
+            h('a', {
+              href: docUrl,
+              target: '_blank',
+              rel: 'noreferrer',
+              style: { ...S.buttonSmall, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' },
+            }, t('help', 'doc')),
+          ),
+          showHelp
+            ? h('div', { style: { ...S.cell, marginTop: '8px', gap: '6px' } },
+                h('div', { style: S.note }, t('help', 'intro')),
+                ...helpKeys.map((k) => h('div', { key: k, style: { ...S.note, fontSize: '11px' } },
+                  `${t('help', k)}${k === 'vision' ? ` ${t('help', 'visionValues')}` : ''}`)),
+              )
+            : null,
         ))
       }
 
@@ -1157,8 +1310,11 @@ window.__ModuleLoader__.load({
           loading && livePercent !== null
             ? h('div', {
                 style: S.bar,
-                role: 'img',
-                'aria-label': `${t('live', 'aria')} ${Math.round(livePercent)}%`,
+                role: 'progressbar',
+                'aria-label': t('live', 'aria'),
+                'aria-valuemin': 0,
+                'aria-valuemax': 100,
+                'aria-valuenow': Math.round(livePercent),
               },
                 h('div', {
                   style: {
@@ -1177,7 +1333,11 @@ window.__ModuleLoader__.load({
               )
             : null,
           liveError
-            ? h('div', { style: { ...S.warn, marginTop: '6px' } }, t('live', 'error'))
+            ? h('div', {
+                style: { ...S.error, marginTop: '6px' },
+                role: 'alert',
+                'aria-live': 'assertive',
+              }, t('live', 'error'))
             : null,
           h('button', {
             type: 'button',
@@ -1192,14 +1352,13 @@ window.__ModuleLoader__.load({
 
       /* ---- server state ---- */
       if (controlMsg) {
-        blocks.push(h('div', {
-          key: 'ctlmsg',
-          style: controlMsg.kind === 'ok' ? S.ok : S.error,
-        }, controlMsg.text))
+        blocks.push(notice(controlMsg.kind, controlMsg.text, 'ctlmsg'))
       }
       if (error) {
         blocks.push(h('div', {
           key: 'err',
+          role: 'alert',
+          'aria-live': 'assertive',
           style: {
             ...S.cell,
             borderColor: 'var(--dsw-alias-border, rgba(127,127,127,.35))',
@@ -1293,13 +1452,16 @@ window.__ModuleLoader__.load({
           setDraft((d) => ({ ...d, [key]: value }))
         }
 
-        /* Editable fields: the ones worth changing from here, with the kind of
-         * control each needs. Everything else stays read-only below. */
-        const fields = [
+        /* Common settings first; tuning knobs stay one click away instead of
+         * competing with the primary decisions on first sight. */
+        const commonFields = [
           { key: 'alias', kind: 'text' },
           { key: 'max-context', kind: 'context' },
           { key: 'kv', kind: 'enum', values: ['int8', 'fp16', 'nvfp4', 'k8v5'] },
           { key: 'max-running', kind: 'number', min: 1, max: 64 },
+          { key: 'vision', kind: 'enum', values: ['off', 'dynamic', 'cpu', '0'] },
+        ]
+        const advancedFields = [
           { key: 'ple-io', kind: 'enum', values: ['ram', 'direct'] },
           { key: 'drafter', kind: 'enum', values: ['dflash2', 'mtp'] },
           { key: 'spec', kind: 'number', min: 0, max: 16 },
@@ -1307,10 +1469,9 @@ window.__ModuleLoader__.load({
           { key: 'ram-reserve-mib', kind: 'number', min: 0, max: 16384, step: 512 },
           { key: 'checkpoint-pool-mib', kind: 'number', min: 0, max: 16384, step: 512 },
           { key: 'conversation-cache-mib', kind: 'number', min: 0, max: 16384, step: 512 },
-          { key: 'vision', kind: 'enum', values: ['off', 'dynamic', 'cpu', '0'] },
         ]
 
-        const rows = fields.map((f) => {
+        const renderRows = (fields) => fields.map((f) => {
           const val = draft[f.key]
           const live = eff ? eff[f.key] : undefined
           let control
@@ -1375,6 +1536,8 @@ window.__ModuleLoader__.load({
                   }, String(live))),
           )
         })
+        const commonRows = renderRows(commonFields)
+        const advancedRows = renderRows(advancedFields)
 
         blocks.push(h('div', { key: 'current' },
           h('div', { style: S.sectionTitle }, t('current', 'title')),
@@ -1395,8 +1558,14 @@ window.__ModuleLoader__.load({
                 h('th', { style: S.th }, t('current', 'running')),
               ),
             ),
-            h('tbody', null, ...rows),
+            h('tbody', null, ...commonRows, ...(showAdvanced ? advancedRows : [])),
           ),
+          h('button', {
+            type: 'button',
+            style: { ...S.buttonSmall, marginTop: '6px' },
+            'aria-expanded': showAdvanced ? 'true' : 'false',
+            onClick: () => setShowAdvanced(!showAdvanced),
+          }, showAdvanced ? t('current', 'hideAdvanced') : t('current', 'showAdvanced')),
 
           /* Read-only figures the engine reports and the file does not hold. */
           eff
@@ -1409,10 +1578,7 @@ window.__ModuleLoader__.load({
             : null,
 
           saveMsg
-            ? h('div', {
-                style: saveMsg.kind === 'ok' ? S.ok : S.error,
-                key: 'savemsg',
-              }, saveMsg.text)
+            ? notice(saveMsg.kind, saveMsg.text, 'savemsg')
             : null,
 
           h('div', { style: { display: 'flex', gap: '8px', marginTop: '10px' } },
@@ -1501,10 +1667,7 @@ window.__ModuleLoader__.load({
             : null,
 
           serverMsg
-            ? h('div', {
-                style: serverMsg.kind === 'ok' ? S.ok : S.error,
-                key: 'servermsg',
-              }, serverMsg.text)
+            ? notice(serverMsg.kind, serverMsg.text, 'servermsg')
             : null,
 
           h('div', { style: { display: 'flex', gap: '8px', marginTop: '10px' } },
@@ -1570,10 +1733,7 @@ window.__ModuleLoader__.load({
             }, startModeSaving ? t('current', 'saving') : t('current', 'startModeSave')),
           ),
           startModeMsg
-            ? h('div', {
-                style: startModeMsg.kind === 'ok' ? S.ok : S.error,
-                key: 'startmodemsg',
-              }, startModeMsg.text)
+            ? notice(startModeMsg.kind, startModeMsg.text, 'startmodemsg')
             : null,
         ))
       }
@@ -1661,8 +1821,12 @@ window.__ModuleLoader__.load({
           h('option', { value: 'all', key: 'all' }, t('models', 'allQuants')),
           ...quantOptions.map((q) => h('option', { value: q, key: q }, q)),
         ),
-        planBusy ? h('span', { style: S.note }, '…') : null,
+        planBusy ? h('span', { style: S.note, role: 'status' }, '…') : null,
       )
+      const filterNote = (gpuOptions.length === 0 || quantOptions.length === 0)
+        ? h('div', { style: { ...S.note, fontSize: '11px', marginTop: '4px' } },
+            t('models', 'filterDisabled'))
+        : null
 
       /* What the filters currently amount to, so the numbers are never bare. */
       if (community) {
@@ -1682,14 +1846,16 @@ window.__ModuleLoader__.load({
       }
 
       if (planError) {
-        blocks.push(h('div', { key: 'planerr' }, h('div', { style: S.error }, planError)))
+        blocks.push(notice('err', planError, 'planerr'))
       }
 
       if (models.length) {
+        /* rankModels already puts installed, runnable packs first. Label that
+         * first row so the ordering is legible instead of implicit. */
+        const recommendedId = (models.find((m) => m.fit && m.fit.fits && m.installed) || {}).id || null
         const rows = models.map((m) => {
           const f = m.fit
-          const apply = async () => {
-            if (!window.confirm(t('models', 'confirmApply'))) return
+          const doApply = async () => {
             setApplying(m.id)
             setApplyMsg(null)
             try {
@@ -1718,6 +1884,7 @@ window.__ModuleLoader__.load({
               setApplying(null)
             }
           }
+          const apply = () => askConfirm('apply', doApply)
           const select = () => {
             setSelected(selected === m.id ? null : m.id)
             setApplyMsg(null)
@@ -1856,16 +2023,21 @@ window.__ModuleLoader__.load({
           return [
             h('tr', {
               key: m.id,
-              onClick: select,
-              style: { cursor: 'pointer', background: isSelected
+              style: { background: isSelected
                 ? 'var(--dsw-alias-bg-elevated, rgba(127,127,127,.08))'
                 : 'transparent' },
-              title: t('models', 'detailsHint'),
             },
               h('td', { style: S.td },
-                h('div', { style: { fontWeight: 500 } },
-                  m.name,
-                  m.installed ? h('span', { style: S.pill }, t('models', 'installed')) : null),
+                h('div', { style: { fontWeight: 500, display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' } },
+                  h('button', {
+                    type: 'button',
+                    style: { ...S.buttonSmall, padding: '0 4px', fontWeight: 500 },
+                    'aria-expanded': isSelected ? 'true' : 'false',
+                    'aria-label': `${m.name} — ${t('models', isSelected ? 'detailsHide' : 'detailsShow')}`,
+                    onClick: select,
+                  }, `${isSelected ? '▾' : '▸'} ${m.name}`),
+                  m.installed ? h('span', { style: S.pill }, t('models', 'installed')) : null,
+                  m.id === recommendedId ? h('span', { style: S.pill }, t('models', 'recommended')) : null),
                 h('div', { style: { ...S.note, fontSize: '11px' } }, m.params || ''),
               ),
               h('td', { style: { ...S.td, fontVariantNumeric: 'tabular-nums' } },
@@ -1900,13 +2072,11 @@ window.__ModuleLoader__.load({
           h('div', { style: S.sectionTitle }, t('models', 'title')),
           h('div', { style: { ...S.note, marginBottom: '6px' } }, t('models', 'subtitle')),
           controls,
+          filterNote,
           h('div', { style: { ...S.note, fontSize: '11px', margin: '4px 0 8px' } },
             t('models', 'contextNote')),
           applyMsg
-            ? h('div', {
-                style: applyMsg.kind === 'ok' ? S.ok : S.error,
-                key: 'applymsg',
-              }, applyMsg.text)
+            ? notice(applyMsg.kind, applyMsg.text, 'applymsg')
             : null,
           h('table', { style: S.table },
             h('thead', null,

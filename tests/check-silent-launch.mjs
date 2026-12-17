@@ -121,7 +121,10 @@ const src = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
 ok(src.includes("'\\uFEFF' + silentLaunchScript(script, logPath), 'utf16le'"),
   'the plugin writes the launcher as UTF-16LE with a BOM')
 
-rmSync(dir, { recursive: true, force: true })
+/* The hidden PowerShell can still hold a handle for a moment after the probe
+ * finishes; retry the cleanup and never fail the check over a temp dir. */
+try { rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }) }
+catch { /* a transient handle on Windows; the OS cleans the temp dir later */ }
 console.log(failures === 0
   ? '\ncheck-silent-launch: PASS — hidden launch with log capture works'
   : `\ncheck-silent-launch: FAIL (${failures})`)

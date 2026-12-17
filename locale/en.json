@@ -24,7 +24,8 @@
     "startSlow": "The server did not answer in time; check the console window it opened.",
     "startSlowSilent": "The server did not answer in time; check the start log beside the start script (silent mode opens no window).",
     "notConfigured": "This row has no configPath, so the install state below is unknown. Add configPath and startScript to the plugin's row in the bundle patch.",
-    "engineUnsupported": "This card cannot run the Basalt engine"
+    "engineUnsupported": "This card cannot run the Basalt engine",
+    "errorPrefix": "Error"
   },
   "status": {
     "model": "Model",
@@ -127,7 +128,14 @@
     "startModeSilent": "Silent",
     "startLogNote": "Silent mode appends the server output to start-basalt.cmd.log beside the start script.",
     "startModeSaved": "Launch mode saved; it takes effect on the next start.",
-    "startModeSave": "Save launch mode"
+    "startModeSave": "Save launch mode",
+    "invalidPort": "Port must be an integer between 1 and 65535.",
+    "nothingToSave": "Nothing to save.",
+    "advanced": "Advanced",
+    "showAdvanced": "Show advanced settings",
+    "hideAdvanced": "Hide advanced settings",
+    "unsavedCount": "Unsaved sections",
+    "startModeReloading": "Saving launch mode; the settings page will reload…"
   },
   "models": {
     "title": "Models that fit this machine",
@@ -177,6 +185,31 @@
     "quantSource": "jesdga pack card (hf-mirror.com)",
     "quantTop1": "top-1 vs reference BF16",
     "modelQuality": "Model quality",
-    "modelQualityNote": "mean of the publisher’s own benchmark scores; benchmark sets differ per card, so this is indicative, not a ranking"
+    "modelQualityNote": "mean of the publisher’s own benchmark scores; benchmark sets differ per card, so this is indicative, not a ranking",
+    "filterDisabled": "No community runs contain this filter, so it cannot be narrowed.",
+    "detailsShow": "Show model details",
+    "detailsHide": "Hide model details"
+  },
+  "confirm": {
+    "title": "Confirm action",
+    "cancel": "Cancel",
+    "apply": "Write the recommended settings and restart the server? The current model unloads.",
+    "saveRestart": "Save the configuration and restart the server? The current model unloads.",
+    "stop": "Stop the Basalt server? Loaded models will be unloaded.",
+    "restart": "Restart the Basalt server? The current model unloads."
+  },
+  "help": {
+    "title": "Terms and docs",
+    "open": "Show terms and docs",
+    "close": "Hide terms and docs",
+    "doc": "Detailed description",
+    "intro": "Short meanings for the fields on this page. Values shown in the page always come from the server or the config file.",
+    "kv": "KV cache: the attention cache. Lower precision uses less VRAM; int8 is half of fp16.",
+    "expert": "Experts in VRAM: how many of the MoE expert tables fit on the GPU; the rest spill to RAM or disk and slow decoding.",
+    "drafter": "Drafter: the draft model used for speculative decoding. dflash2 suits structured output; mtp suits prose.",
+    "spec": "Draft window: tokens verified per drafting window; 0 disables drafting.",
+    "ple": "n-gram table (ple-io): where the n-gram table lives. ram reads faster; direct reads from disk.",
+    "vision": "Image input: dynamic borrows expert slots per image; off disables images. cpu and 0 are engine-specific values.",
+    "visionValues": "cpu uses the CPU path; 0 is the engine's numeric off value."
   }
 }
