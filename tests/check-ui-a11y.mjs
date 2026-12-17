@@ -76,6 +76,9 @@ ok(client.includes("whiteSpace: 'pre-wrap'") && !client.includes('textOverflow: 
   'command output keeps newlines and the subtitle no longer truncates the endpoint')
 ok(client.includes("t('current', 'startModeReloading')"),
   'saving the launch mode reports that the page is reloading')
+ok(client.includes("plan && plan.speedSource && plan.speedSource.collected") &&
+   !client.includes('${plan.speedSource.collected}'),
+  'the speed-source footer does not print undefined when collected is absent')
 
 /* --- locale keys exist on both sides ---------------------------------- */
 for (const k of ['invalidPort', 'nothingToSave', 'showAdvanced', 'hideAdvanced', 'unsavedCount', 'startModeReloading']) {

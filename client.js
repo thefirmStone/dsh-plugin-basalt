@@ -2083,8 +2083,8 @@ window.__ModuleLoader__.load({
             h('tbody', null, ...rows),
           ),
           h('div', { style: { ...S.note, fontSize: '10px', marginTop: '6px' } },
-            t('models', 'speedSourceNote') +
-            (plan && plan.speedSource ? ` · ${plan.speedSource.collected} · ${plan.speedSource.url}` : '')),
+            [t('models', 'speedSourceNote'), plan && plan.speedSource && plan.speedSource.collected,
+              plan && plan.speedSource && plan.speedSource.url].filter(Boolean).join(' · ')),
         ))
       }
 
