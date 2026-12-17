@@ -108,7 +108,8 @@
     "startModeWindow": "Windowed",
     "startModeSilent": "Silent",
     "startLogNote": "Silent mode appends the server output to start-basalt.cmd.log beside the start script.",
-    "startModeSaved": "Launch mode saved; it takes effect on the next start."
+    "startModeSaved": "Launch mode saved; it takes effect on the next start.",
+    "startModeSave": "Save launch mode"
   },
   "models": {
     "title": "Models that fit this machine",

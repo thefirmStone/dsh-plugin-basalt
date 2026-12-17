@@ -108,7 +108,8 @@
     "startModeWindow": "显式启动",
     "startModeSilent": "静默启动",
     "startLogNote": "静默模式会把服务输出追加到启动脚本旁的 start-basalt.cmd.log。",
-    "startModeSaved": "启动方式已保存，下次启动服务时生效。"
+    "startModeSaved": "启动方式已保存，下次启动服务时生效。",
+    "startModeSave": "保存启动方式"
   },
   "models": {
     "title": "本机可运行的模型",

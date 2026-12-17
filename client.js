@@ -139,6 +139,7 @@ window.__ModuleLoader__.load({
         'startModeSilent': 'Silent',
         'startLogNote': 'Silent mode appends the server output to start-basalt.cmd.log beside the start script.',
         'startModeSaved': 'Launch mode saved; it takes effect on the next start.',
+        'startModeSave': 'Save launch mode',
       },
       models: {
         title: 'Models that fit this machine',
@@ -307,6 +308,7 @@ window.__ModuleLoader__.load({
         'startModeSilent': '静默启动',
         'startLogNote': '静默模式会把服务输出追加到启动脚本旁的 start-basalt.cmd.log。',
         'startModeSaved': '启动方式已保存，下次启动服务时生效。',
+        'startModeSave': '保存启动方式',
       },
       models: {
         title: '本机可运行的模型',
@@ -1421,7 +1423,7 @@ window.__ModuleLoader__.load({
               style: { ...S.button, borderColor: '#3fb950' },
               onClick: saveStartMode,
               disabled: startModeSaving || startModeDraft === current.startMode,
-            }, startModeSaving ? t('current', 'saving') : t('current', 'save')),
+            }, startModeSaving ? t('current', 'saving') : t('current', 'startModeSave')),
           ),
           startModeMsg
             ? h('div', {
