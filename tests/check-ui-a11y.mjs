@@ -65,9 +65,9 @@ ok(!client.includes("setServerMsg({ kind: 'err', text: 'Port must be an integer"
 ok(client.includes("t('current', 'invalidPort')") && client.includes("t('current', 'nothingToSave')"),
   'invalidPort and nothingToSave are used')
 ok(client.includes("t('help', 'open')") && client.includes("t('help', 'close')") &&
-   !client.includes('DETAIL.zh.md') && !client.includes('DETAIL.md'),
+   !client.includes("t('help', 'doc')"),
   'the glossary toggle is rendered; the low-value detail-doc link is gone')
-ok(client.includes("const helpKeys = ['kv', 'expert', 'drafter', 'spec', 'ple', 'vision']") &&
+ok(client.includes("const helpKeys = ['kv', 'expert', 'drafter', 'spec', 'ple', 'vision', 'nvfp4', 'k8v5', 'sm120', 'ttft', 'kld']") &&
    client.includes("t('help', k)"),
   'the glossary explains KV cache and expert placement')
 ok(client.includes("t('models', 'filterDisabled')"),
@@ -79,6 +79,21 @@ ok(client.includes("t('current', 'startModeReloading')"),
 ok(client.includes("plan && plan.speedSource && plan.speedSource.collected") &&
    !client.includes('${plan.speedSource.collected}'),
   'the speed-source footer does not print undefined when collected is absent')
+
+/* --- next pass: persisted disclosure, leave guard, diff, progress ----- */
+ok(client.includes("localStorage.getItem('basalt.settings.advanced')") &&
+   client.includes('toggleAdvanced'),
+  'the advanced-settings toggle is remembered across visits')
+ok(client.includes("addEventListener('beforeunload'") && client.includes('dirtyCount === 0'),
+  'a dirty form warns before leaving the page')
+ok(client.includes("t('current', 'restartNow')"),
+  'after saving the launch mode there is a restart-now action')
+ok(client.includes('settingsDiff') && client.includes("askConfirm('apply', doApply"),
+  'apply confirmation lists the settings diff')
+ok(client.includes("livePercent !== null") && client.includes("t('models', 'applying')"),
+  'the apply progress shows the live loading percentage')
+ok(['nvfp4', 'k8v5', 'sm120', 'ttft', 'kld'].every((k) => client.includes(`'${k}'`)),
+  'the glossary includes nvfp4, k8v5, sm_120, TTFT and KLD')
 
 /* --- locale keys exist on both sides ---------------------------------- */
 for (const k of ['invalidPort', 'nothingToSave', 'showAdvanced', 'hideAdvanced', 'unsavedCount', 'startModeReloading']) {

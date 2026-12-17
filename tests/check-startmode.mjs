@@ -67,10 +67,10 @@ ok(client.includes("startModeDraft === current.startMode") && client.includes("v
  * the server-address section uses. */
 ok(client.includes(": t('current', 'startModeSave'))"),
   'the launch-mode save button uses the "save launch mode" label, not "save and restart"')
-ok(client.includes("'startModeSave': 'Save launch mode'"),
-  'the English inline dictionary carries the new label')
-ok(client.includes("'startModeSave': '保存启动方式'"),
-  'the Chinese inline dictionary carries the new label')
+ok(client.includes('"startModeSave": "Save launch mode"'),
+  'the English dictionary carries the new label')
+ok(client.includes('"startModeSave": "保存启动方式"'),
+  'the Chinese dictionary carries the new label')
 
 console.log(failures === 0
   ? '\ncheck-startmode: PASS — the launch mode is honoured and launched window-free'

@@ -17,12 +17,15 @@ const ok = (cond, msg) => {
 const host = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
 const client = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 
-/* --- Host route -------------------------------------------------------- */
-ok(host.includes("path: '/plugin-basalt/state-stream'"),
+/* --- Host routes ------------------------------------------------------- */
+ok(host.includes("path: routePath") &&
+   host.includes("registerEventProxy('/plugin-basalt/state-stream', '/api/state/stream'"),
   'a Host route proxies Basalt state to the settings page')
-ok(host.includes("fetch(`${cfg.endpoint}/api/state/stream`") &&
+ok(host.includes('fetch(`${cfg.endpoint}${upstreamPath}`') &&
    host.includes("Accept: 'text/event-stream'"),
   'the route fetches Basalt state stream from the configured endpoint')
+ok(host.includes("registerEventProxy('/plugin-basalt/logs-stream', '/api/logs/stream'"),
+  'a second Host route proxies Basalt logs')
 ok(host.includes("'Content-Type': 'text/event-stream; charset=utf-8'") &&
    host.includes("'Cache-Control': 'no-cache, no-transform'"),
   'the route sends SSE headers without caching or transformation')
@@ -50,6 +53,18 @@ ok(client.includes("window.open(monitorUrl, '_blank', 'noopener,noreferrer')"),
   'a button opens Basalt\'s own monitor page for the full detail')
 ok(client.includes("liveError\n            ? h('div'"),
   'a broken stream is reported without hiding the rest of the page')
+
+/* --- richer live activity and logs ------------------------------------- */
+ok(client.includes("new EventSource('/plugin-basalt/logs-stream')") &&
+   client.includes("addEventListener('logs', onLogs)"),
+  'the client opens the proxied Basalt log stream')
+ok(client.includes("activeSlots") && client.includes("slotInfo") &&
+   client.includes("t('live', 'slot')"),
+  'the live block shows busy slots and per-slot progress')
+ok(client.includes("t('live', 'recent')") && client.includes("data.requests.slice(0, 5)"),
+  'the live block shows the recent requests tail')
+ok(client.includes("t('live', 'logsShow')") && client.includes("role: 'log'"),
+  'the log tail is a collapsible log region')
 
 /* --- Locale keys ------------------------------------------------------- */
 const en = JSON.parse(readFileSync(new URL('../locale/en.json', import.meta.url), 'utf8'))

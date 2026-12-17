@@ -26,6 +26,12 @@ Everything runs on this machine. No request leaves it.
   address are editable there too (default port 8080); saving restarts the server. A live state
   section streams Basalt's own `api/state/stream` through the Host, so model loading shows the real
   percent and GiB reported by the engine while it happens; a button opens Basalt's full monitor page.
+  The live section also lists the busy slots (state, tok/s, generated, context), queued requests and
+  the last few completed requests, and a collapsible tail of Basalt's own log stream is proxied too.
+  Model settings show the common fields first and hide the tuning knobs behind "Show advanced
+  settings" (remembered across visits); a built-in glossary explains KV cache, expert placement,
+  drafter, spec, n-gram table, image input and related terms. Destructive actions ask in an in-page
+  confirmation, and unsaved drafts are counted and guarded before leaving.
 - **Process control.** Start, stop and restart the server through the configured start script, and
   wait until `/health` answers.
 - **Compaction-safe.** The route reports a per-alias context window read from the live server,
@@ -142,6 +148,18 @@ offering a download for a directory it does not know.
 
 ## Development
 
+The browser page `client.js` is **generated**: its sources live in `ui/`
+(`helpers.js`, `styles.js`, `net.js`, `page.js`, `apply.js`) and its two
+dictionaries are produced from `locale/*.json`. After editing either, run:
+
+```sh
+npm install        # dev dependencies for the render smoke test only
+npm run build      # rebuild client.js from ui/ + locale/*.json
+```
+
+`check-client-build.mjs` fails when the committed `client.js` differs from a
+fresh build.
+
 ```sh
 node tests/check-banner.mjs     # the start-script banner follows the config
 node tests/check-models.mjs     # adapter metadata the registry validates
@@ -156,9 +174,16 @@ node tests/check-discovery.mjs  # an unconfigured row finds its installation
 node tests/check-stream.mjs     # SSE → Harness StreamChunk contract (needs a running server)
 node tests/check-switch.mjs     # the download and switch path
 node tests/check-port.mjs       # port-edit validation and endpoint rebuild
+node tests/check-startmode.mjs  # silent vs windowed launch wiring
+node tests/check-silent-launch.mjs  # hidden wscript launcher, unicode paths
+node tests/check-locale-parity.mjs  # client dictionaries == locale/*.json
+node tests/check-live-stream.mjs    # Host SSE proxy wiring for state + logs
+node tests/check-ui-a11y.mjs        # accessibility, confirmations, glossary
+node tests/check-client-build.mjs   # client.js == fresh build of ui/ + locale/
+node tests/check-ui-render.mjs      # client.js renders (SSR) in en + zh
 ```
 
-`check-stream.mjs` is the only one that needs a live server; the rest run offline. Each script
+The live-server checks need a running server; the rest run offline. Each script
 prints its own `PASS`/`FAIL` summary and exits non-zero on failure.
 
 ## License

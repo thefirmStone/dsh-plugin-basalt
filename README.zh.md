@@ -23,7 +23,12 @@
   显存、以及可运行模型包的表格（含推荐设置、下载命令、公开评分与包质量）。监听
   端口与绑定地址也可在页面上修改（默认端口 8080）；保存后会重启服务。新增「实时状态」
   区块通过 Host 代理 Basalt 自身的 `api/state/stream`，模型加载时会显示引擎上报的真实
-  百分比和已载入 GiB；另有按钮打开 Basalt 的完整监控页。
+  百分比和已载入 GiB；另有按钮打开 Basalt 的完整监控页。实时区还会列出占用的槽位
+  （状态、tok/s、已生成、上下文）、排队请求和最近完成的请求；Basalt 的日志流也经 Host
+  代理成一个可折叠的日志尾部面板。模型设置先显示常用字段，其余调参项收在「显示高级
+  设置」后（会记住展开状态）；内置术语表解释 KV 缓存、专家放置、草稿器、草稿窗口、
+  n-gram 表、图片输入等。破坏性操作使用页内确认，未保存的草稿有计数提示并在离开页面前
+  提醒。
 - **进程控制。** 通过配置的启动脚本启动、停止、重启服务，并等待 `/health` 应答。
 - **压缩安全。** 路由报告每个别名的上下文窗口——优先读实时服务器，其次读配置文件
   ——这样压缩后端在服务停机时也能给请求定价。
@@ -131,6 +136,16 @@ dsh plugin add github:OWNER/dsh-plugin-basalt
 
 ## 开发
 
+浏览器页面 `client.js` 是**生成**的：源码在 `ui/`（`helpers.js`、`styles.js`、`net.js`、
+`page.js`、`apply.js`），两份字典由 `locale/*.json` 生成。改动其中任意一处后：
+
+```sh
+npm install        # 仅渲染冒烟测试需要的开发依赖
+npm run build      # 由 ui/ + locale/*.json 重建 client.js
+```
+
+若提交的 `client.js` 与重新构建的结果不一致，`check-client-build.mjs` 会失败。
+
 ```sh
 node tests/check-banner.mjs     # 启动脚本横幅跟随配置
 node tests/check-models.mjs     # 注册表校验的适配器元数据
@@ -145,9 +160,16 @@ node tests/check-discovery.mjs  # 未配置的行找到自己的安装
 node tests/check-stream.mjs     # SSE → Harness StreamChunk 契约（需要运行中的服务）
 node tests/check-switch.mjs     # 下载与切换路径
 node tests/check-port.mjs       # 端口修改校验与 endpoint 重建
+node tests/check-startmode.mjs  # 静默/显式启动接线
+node tests/check-silent-launch.mjs  # 隐藏的 wscript 启动器与 Unicode 路径
+node tests/check-locale-parity.mjs  # 客户端字典 == locale/*.json
+node tests/check-live-stream.mjs    # 状态流 + 日志流的 Host SSE 代理接线
+node tests/check-ui-a11y.mjs        # 无障碍、确认条、术语表
+node tests/check-client-build.mjs   # client.js == ui/ + locale/ 的重新构建
+node tests/check-ui-render.mjs      # client.js 在 en + zh 下能渲染（SSR）
 ```
 
-只有 `check-stream.mjs` 需要运行中的服务；其余离线可跑。每个脚本打印自己的
+需要运行中服务的检查需要先有服务器；其余离线可跑。每个脚本打印自己的
 `PASS`/`FAIL` 小结，失败时以非零码退出。
 
 ## 许可

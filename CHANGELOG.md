@@ -1,0 +1,31 @@
+# Changelog
+
+## 1.7.11 — 2026-12-17
+
+### Added
+
+- **Live state activity** in Settings → Basalt: busy slots (state, tok/s, generated tokens,
+  context), queued requests and the last completed requests, from Basalt's own state stream.
+- **Log tail panel**: Basalt's log stream is proxied by the Host (`/plugin-basalt/logs-stream`)
+  and shown as a collapsible list (last 60 lines, warning count).
+- **Glossary** for the field vocabulary: KV cache, expert placement, drafter, spec, n-gram table,
+  image input, NVFP4, k8v5, sm_120, TTFT, KLD.
+- **In-page confirmations** (role alertdialog) for apply, save-and-restart, stop and restart;
+  applying a model lists the settings diff, and apply shows the live loading percentage.
+- Restart-now action after saving the launch mode.
+- Advanced model settings fold ("Show advanced settings", remembered in localStorage).
+- Unsaved-draft count and a before-unload guard.
+
+### Changed
+
+- `client.js` is now generated from `ui/*.js` and `locale/*.json`
+  (`npm run build` → `scripts/build-client.mjs`). The dictionaries have one source of truth.
+- Added a server-render smoke test (`tests/check-ui-render.mjs`) plus build-sync test
+  (`tests/check-client-build.mjs`).
+
+### Fixed
+
+- "Does not fit" uses the warning colour instead of the error colour.
+- Confirm button uses its own verb label (确认 / Confirm) instead of the dialog title.
+- The speed-source footer no longer prints `undefined` when `collected` is absent.
+- Removed unused locale keys (dead keys) and the low-value detail-doc link.
