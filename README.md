@@ -25,7 +25,9 @@ Everything runs on this machine. No request leaves it.
   settings, download commands, published scores and pack quality. The listen port and bind
   address are editable there too (default port 8080); saving restarts the server. A live state
   section streams Basalt's own `api/state/stream` through the Host, so model loading shows the real
-  percent and GiB reported by the engine while it happens; a button opens Basalt's full monitor page.
+  percent and GiB reported by the engine while it happens; a button opens Basalt's full monitor page,
+  and a second button opens a **Chinese-language monitor page** (`/plugin-basalt/monitor`) served by
+  this plugin, which reuses the same snapshot, state stream and logs stream.
   The live section also lists the busy slots (state, tok/s, generated, context), queued requests and
   the last few completed requests, and a collapsible tail of Basalt's own log stream is proxied too.
   Model settings show the common fields first and hide the tuning knobs behind "Show advanced
@@ -181,6 +183,7 @@ node tests/check-live-stream.mjs    # Host SSE proxy wiring for state + logs
 node tests/check-ui-a11y.mjs        # accessibility, confirmations, glossary
 node tests/check-client-build.mjs   # client.js == fresh build of ui/ + locale/
 node tests/check-ui-render.mjs      # client.js renders (SSR) in en + zh
+node tests/check-monitor.mjs        # the Chinese monitor page route and entry
 ```
 
 The live-server checks need a running server; the rest run offline. Each script

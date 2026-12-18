@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basalt 本地推理监控</title>
+<style>
+  :root {
+    --fg: #1f2328;
+    --fg-2: #59636e;
+    --border: #d0d7de;
+    --bg-elev: #f6f8fa;
+    --accent: #1f6feb;
+    --ok: #1a7f37;
+    --warn: #9a6700;
+    --err: #cf222e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #e6edf3;
+      --fg-2: #9198a1;
+      --border: #30363d;
+      --bg-elev: #161b22;
+      --accent: #58a6ff;
+      --ok: #3fb950;
+      --warn: #d29922;
+      --err: #f85149;
+    }
+  }
+  body {
+    margin: 0;
+    padding: 20px;
+    font: 14px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: var(--fg);
+    background: transparent;
+  }
+  h1 { font-size: 18px; margin: 0; }
+  h2 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--fg-2);
+    margin: 22px 0 8px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    font-size: 12px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #8b949e; }
+  .dot.on { background: var(--ok); }
+  .dot.off { background: var(--err); }
+  .dot.warn { background: var(--warn); }
+  .spacer { flex: 1; }
+  a, button {
+    font: inherit;
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--fg);
+    cursor: pointer;
+    text-decoration: none;
+  }
+  a.primary { border-color: var(--accent); color: var(--accent); }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 8px;
+  }
+  .cell {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: var(--bg-elev);
+    min-width: 0;
+  }
+  .cell .k {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--fg-2);
+  }
+  .cell .v { font-size: 14px; font-variant-numeric: tabular-nums; }
+  .note { color: var(--fg-2); font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { color: var(--fg-2); font-weight: 600; font-size: 11px; }
+  .warn { color: var(--warn); }
+  .err { color: var(--err); }
+  footer {
+    margin-top: 28px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--fg-2);
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Basalt 本地推理监控</h1>
+  <span class="badge"><i class="dot" id="dot"></i><span id="head-state">连接中…</span></span>
+  <span class="spacer"></span>
+  <button id="reload">刷新</button>
+  <a class="primary" id="native" target="_blank" rel="noreferrer">打开原文监控页</a>
+</header>
+
+<h2>服务状态</h2>
+<div class="grid" id="status"></div>
+
+<h2>本机硬件与显存</h2>
+<div class="grid" id="hardware"></div>
+
+<h2>运行指标</h2>
+<div class="grid" id="metrics"></div>
+
+<h2>队列</h2>
+<div class="grid" id="queue"></div>
+
+<h2>活跃槽位</h2>
+<div class="grid" id="slots"></div>
+
+<h2>最近请求</h2>
+<div id="recent"><div class="note">暂无请求</div></div>
+
+<h2>日志</h2>
+<div>
+  <button id="logs-toggle">显示日志</button>
+  <span class="note" id="logs-count"></span>
+</div>
+<div id="logs"></div>
+
+<footer>
+  本页由 dsh-plugin-basalt 提供，数据来自插件的快照接口与 Basalt 的实时状态流 / 日志流。
+</footer>
+
+<script>
+  'use strict'
+
+  const $ = (id) => document.getElementById(id)
+  const esc = (s) => String(s == null ? '—' : s)
+    .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  const fmt = (n, d) => (typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('zh-CN', {
+    minimumFractionDigits: d || 0, maximumFractionDigits: d || 0,
+  }) : '—')
+  const gib = (n) => (typeof n === 'number' && Number.isFinite(n) ? (n / 1024 ** 3).toFixed(1) + ' GiB' : '—')
+  const uptime = (s) => {
+    if (typeof s !== 'number' || s < 0) return '—'
+    const d = Math.floor(s / 86400)
+    const h = Math.floor((s % 86400) / 3600)
+    const m = Math.floor((s % 3600) / 60)
+    if (d > 0) return `${d} 天 ${h} 小时`
+    if (h > 0) return `${h} 小时 ${m} 分`
+    return `${m} 分`
+  }
+  const clock = (sec) => (typeof sec === 'number' && Number.isFinite(sec)
+    ? new Date(sec * 1000).toLocaleTimeString('zh-CN', { hour12: false }) : '—')
+  const cell = (k, v) => `<div class="cell"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`
+
+  let reachable = false
+  let live = {}
+  let snap = {}
+  let logsShown = false
+  const logLines = []
+
+  function setHead(text, cls) {
+    $('dot').className = 'dot ' + (cls || '')
+    $('head-state').textContent = text
+  }
+
+  /* --- static snapshot: /v1/status + /metrics, already bounded by the plugin --- */
+  function renderStatus(s) {
+    const cells = [
+      ['模型', s.model],
+      ['引擎', s.engine],
+      ['上下文', s.context != null ? fmt(s.context) + ' token' : '—'],
+      ['运行时长', uptime(s.uptimeSeconds)],
+      ['加载', s.loading ? '正在加载' : (s.loaded ? '已加载' : '未加载')],
+    ]
+    if (s.conversationCache != null) cells.push(['会话缓存', fmt(s.conversationCache)])
+    if (s.vision != null) cells.push(['图片输入', s.vision])
+    if (s.structuredOutput != null) cells.push(['结构化输出', s.structuredOutput ? '开启' : '关闭'])
+    $('status').innerHTML = cells.map((c) => cell(c[0], c[1])).join('')
+  }
+
+  function renderHardware(s) {
+    const gpu = s.gpu || {}
+    const cells = []
+    cells.push(['显卡', gpu.name || (s.machine && s.machine.gpu && s.machine.gpu.name) || '—'])
+    if (gpu.memUsed != null && gpu.memTotal != null) {
+      cells.push(['显存', `${gib(gpu.memUsed)} / ${gib(gpu.memTotal)}`])
+    }
+    if (gpu.util != null) cells.push(['显存利用率', fmt(gpu.util, 1) + '%'])
+    if (gpu.temp != null) cells.push(['温度', fmt(gpu.temp, 0) + ' ℃'])
+    if (gpu.power != null) cells.push(['功率', fmt(gpu.power, 0) + ' W'])
+    if (s.ramUsed != null) cells.push(['内存', `${gib(s.ramUsed)} / ${gib(s.ramTotal)}`])
+    if (s.cpuUtil != null) cells.push(['CPU 利用率', fmt(s.cpuUtil, 1) + '%'])
+    if (s.expertSlots != null) cells.push(['专家槽位', fmt(s.expertSlots)])
+    if (s.experts && s.experts.total != null) {
+      cells.push(['专家分布', `显存 ${fmt(s.experts.vram)} / 内存 ${fmt(s.experts.ram)} / 共 ${fmt(s.experts.total)}`])
+    }
+    $('hardware').innerHTML = cells.map((c) => cell(c[0], c[1])).join('')
+  }
+
+  function renderMetrics(s) {
+    const t = s.totals || {}
+    const cells = [
+      ['生成速度', (live.state === 'generating' && Number.isFinite(live.tok_s) ? fmt(live.tok_s, 1) + ' tok/s' : '—')],
+      ['预填充速度', (Number.isFinite(live.prefill_tok_s_mean) ? fmt(live.prefill_tok_s_mean, 0) + ' tok/s' : '—')],
+      ['KV 精度', s.kv],
+      ['草稿窗口', s.spec != null ? fmt(s.spec) : '—'],
+      ['量化', s.quant],
+      ['总请求', fmt(t.requests)],
+      ['总输出', fmt(t.written)],
+      ['提示词', fmt(t.prompt)],
+    ]
+    $('metrics').innerHTML = cells.map((c) => cell(c[0], c[1])).join('')
+  }
+
+  /* --- live activity from the Basalt state stream --- */
+  function renderQueue() {
+    const cells = []
+    const info = live.slots
+    if (info && Number.isFinite(info.active) && Number.isFinite(info.total)) {
+      cells.push(['占用槽位', `${info.active} / ${info.total}`])
+    }
+    if (Number.isFinite(live.queued)) cells.push(['排队请求', fmt(live.queued)])
+    if (Array.isArray(live.queue) && live.queue.length) {
+      cells.push(['排队详情', live.queue.map((q) =>
+        `${fmt(q.prompt_tokens)} 字（已等待 ${fmt(q.waited_s)} 秒）`).join('；')])
+    }
+    $('queue').innerHTML = cells.length ? cells.map((c) => cell(c[0], c[1])).join('') : ''
+  }
+
+  function renderSlots() {
+    const slots = Array.isArray(snap_slots) ? snap_slots.filter((x) => x && x.is_processing) : []
+    if (!slots.length) {
+      $('slots').innerHTML = '<div class="note">暂无进行中的请求</div>'
+      return
+    }
+    $('slots').innerHTML = slots.map((x) => `<div class="cell">
+      <div class="k">槽位 ${esc(x.id)} · ${esc(x.state)}</div>
+      <div class="v">${fmt(x.tok_s, 1)} tok/s</div>
+      <div class="note">已生成 ${fmt(x.generated)} · 上下文 ${fmt(x.ctx_used)} / ${fmt(x.n_ctx)}</div>
+    </div>`).join('')
+  }
+
+  function renderRecent() {
+    const rows = Array.isArray(snap_requests) ? snap_requests.slice(0, 8) : []
+    if (!rows.length) {
+      $('recent').innerHTML = '<div class="note">暂无请求</div>'
+      return
+    }
+    $('recent').innerHTML = `<table><thead><tr>
+      <th>时间</th><th>接口</th><th>输出</th><th>速度</th><th>首 token</th></tr></thead><tbody>`
+      + rows.map((r) => `<tr>
+        <td>${esc(clock(r.time))}</td>
+        <td>${esc(r.path || '—')}</td>
+        <td>${fmt(r.output_tokens)} tok</td>
+        <td>${Number.isFinite(r.decode_tok_s) ? fmt(r.decode_tok_s, 1) + ' tok/s' : '—'}</td>
+        <td>${Number.isFinite(r.ttft_s) ? r.ttft_s.toFixed(2) + ' s' : '—'}</td>
+      </tr>`).join('') + '</tbody></table>'
+  }
+
+  function renderLogs() {
+    if (!logsShown) { $('logs-count').textContent = ''; return }
+    $('logs-count').textContent = logLines.length ? `共 ${logLines.length} 行` : ''
+    $('logs').innerHTML = logLines.length
+      ? '<div class="cell">' + logLines.slice(-30).map((l) =>
+        `<div class="${l.lvl === 'warn' || l.lvl === 'err' ? 'warn' : 'note'}">${esc(clock(l.t))} ${esc(l.lvl)} ${esc(l.msg)}</div>`).join('') + '</div>'
+      : '<div class="note">暂无日志</div>'
+  }
+
+  let snap_slots = []
+  let snap_requests = []
+
+  function applySnapshot(s) {
+    snap = s
+    reachable = true
+    if (s.endpoint) $('native').href = s.endpoint.replace(/\/+$/, '') + '/'
+    setHead('服务在线', 'on')
+    renderStatus(s)
+    renderHardware(s)
+    renderMetrics(s)
+    renderQueue()
+    renderSlots()
+    renderRecent()
+  }
+
+  function showError(text) {
+    snap = {}
+    reachable = false
+    setHead(text || '不可达', 'off')
+    $('status').innerHTML = `<div class="cell"><div class="k">状态</div><div class="v">${esc(text || '无法读取服务数据')}</div></div>`
+    $('hardware').innerHTML = ''
+    $('metrics').innerHTML = ''
+    $('queue').innerHTML = ''
+    $('slots').innerHTML = ''
+    $('recent').innerHTML = '<div class="note">服务不可达</div>'
+  }
+
+  async function loadSnapshot() {
+    try {
+      const res = await fetch('/plugin-basalt/snapshot', { cache: 'no-store' })
+      if (!res.ok) throw new Error('HTTP ' + res.status)
+      const d = await res.json()
+      if (d.error || !d.reachable) showError(d.error || d.metricsError || d.statusError)
+      else applySnapshot(d)
+    } catch (err) {
+      showError(err && err.message ? err.message : '无法读取服务数据')
+    }
+  }
+
+  function onState(e) {
+    try {
+      const d = JSON.parse(e.data)
+      live = d.live || {}
+      snap_slots = Array.isArray(d.slots) ? d.slots : []
+      snap_requests = Array.isArray(d.requests) ? d.requests : []
+      if (!reachable) setHead('服务在线', 'on')
+      renderMetrics(snap)
+      renderQueue()
+      renderSlots()
+      renderRecent()
+    } catch (err) {
+      /* ignore one bad frame */
+    }
+  }
+
+  function onLogs(e) {
+    try {
+      const d = JSON.parse(e.data)
+      if (d.reset) logLines.length = 0
+      const seen = new Set(logLines.map((l) => l.id))
+      for (const l of d.lines || []) {
+        if (l && l.id != null && seen.has(l.id)) continue
+        seen.add(l.id)
+        logLines.push({ id: l.id, t: l.t, lvl: l.lvl || 'info', msg: String(l.msg == null ? '' : l.msg) })
+      }
+      if (logLines.length > 60) logLines.splice(0, logLines.length - 60)
+      renderLogs()
+    } catch (err) {
+      /* keep the current view */
+    }
+  }
+
+  $('reload').addEventListener('click', loadSnapshot)
+  $('logs-toggle').addEventListener('click', () => {
+    logsShown = !logsShown
+    $('logs-toggle').textContent = logsShown ? '收起日志' : '显示日志'
+    renderLogs()
+  })
+
+  loadSnapshot()
+
+  /* Live state stream: sub-second updates; the snapshot poll is the fallback
+   * when the stream cannot be opened. */
+  if (typeof EventSource !== 'undefined') {
+    const es = new EventSource('/plugin-basalt/state-stream')
+    es.addEventListener('state', onState)
+    es.onerror = () => { if (reachable) setHead('实时流重连中', 'warn') }
+
+    const ls = new EventSource('/plugin-basalt/logs-stream')
+    ls.addEventListener('logs', onLogs)
+    ls.onerror = () => {}
+  }
+
+  /* Fallback poll so the page still updates when EventSource is unavailable. */
+  setInterval(loadSnapshot, 8000)
+</script>
+</body>
+</html>

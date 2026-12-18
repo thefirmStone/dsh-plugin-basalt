@@ -1544,6 +1544,34 @@ export async function apply(ctx, rawConfig) {
     registerEventProxy('/plugin-basalt/state-stream', '/api/state/stream', 'basalt: state stream route')
     registerEventProxy('/plugin-basalt/logs-stream', '/api/logs/stream', 'basalt: logs stream route')
 
+    /* A Chinese wrapper around Basalt's own monitor page. It is served by this
+     * plugin so it can reach the same Host routes the settings page uses
+     * (snapshot, state stream, logs stream) without needing a second
+     * implementation. The file is read once per request; HEAD answers without
+     * a body. */
+    child.effect(() => server.register({
+      path: '/plugin-basalt/monitor',
+      kind: 'exact',
+      async handler(req, res) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8' })
+          res.end(JSON.stringify({ error: 'GET only' }))
+          return
+        }
+        try {
+          const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'monitor.html'), 'utf8')
+          res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache',
+          })
+          res.end(req.method === 'HEAD' ? undefined : html)
+        } catch (err) {
+          res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
+          res.end(`monitor page not found: ${err.message}`)
+        }
+      },
+    }), 'basalt: monitor page route')
+
     child.effect(() => server.register({
       path: '/plugin-basalt/plan',
       kind: 'exact',

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.12 — 2026-12-18
+
+### Added
+
+- **Chinese-language monitor page** served by the plugin at `/plugin-basalt/monitor`
+  (Settings → Basalt → 打开中文监控页). It reuses the plugin's snapshot, state stream
+  and logs stream routes, so the engine is never called directly, and keeps a link to
+  the original English monitor page.
+
 ## 1.7.11 — 2026-12-17
 
 ### Added

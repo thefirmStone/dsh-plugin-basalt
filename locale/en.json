@@ -57,6 +57,7 @@
     "weights": "Preparing weights",
     "gib": "loaded",
     "open": "Open Basalt monitor",
+    "openZh": "Open Chinese monitor",
     "error": "Live stream interrupted; reconnecting…",
     "aria": "Model loading progress",
     "slots": "Slots busy",
