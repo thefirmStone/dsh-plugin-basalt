@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.16 — 2026-12-18
+
+### Fixed
+
+- Slot disclosure labels `Drafting` / `Expert lookups` (and their companions
+  `Draft`, `Drafts`, `accepted`, `Rejected`, `in VRAM`, `Avg window`,
+  `Tokens / step`) are now translated to Chinese on `/zh/`.
+
 ## 1.7.15 — 2026-12-18
 
 ### Fixed

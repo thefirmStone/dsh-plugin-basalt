@@ -68,13 +68,15 @@ more.innerHTML =
   '<span>Thinking</span><span>Decoding</span><span>Running</span><span>Weights</span>' +
   '<span>Cache hit</span><span>Queue empty · no request is waiting</span><span>No GPU readings.</span>' +
   '<span>Load failed</span><span>RAM bandwidth</span><span>Tokens written</span>' +
+  '<span>Drafting</span><span>Expert lookups</span><span>Draft 1.8</span>' +
   '<button>Requests<span>3 queued</span></button>'
 doc.body.append(more)
 await new Promise((r) => setTimeout(r, 30))
 const moreText = more.textContent
-ok(!/\b(Thinking|Decoding|Running|Weights|Load failed|RAM bandwidth|Tokens written|No GPU readings)\b/.test(moreText),
+ok(!/\b(Thinking|Decoding|Running|Weights|Load failed|RAM bandwidth|Tokens written|No GPU readings|Drafting|Expert lookups|Draft 1\.8)\b/.test(moreText),
   `runtime-injected labels are translated (got: ${moreText})`)
-ok(moreText.includes('缓存命中') && moreText.includes('队列为空') && moreText.includes('无显卡读数'),
+ok(moreText.includes('缓存命中') && moreText.includes('队列为空') && moreText.includes('无显卡读数') &&
+   moreText.includes('草稿生成') && moreText.includes('专家查找') && moreText.includes('草稿 1.8'),
   'the newly injected labels use Chinese')
 
 /* things that must NOT be translated */

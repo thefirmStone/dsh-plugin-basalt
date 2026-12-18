@@ -112,6 +112,13 @@
     'Time generating': '生成耗时', 'Average decode': '平均生成', 'Average read': '平均读取',
     'Total': '累计', 'Queue': '队列', 'Recent requests': '最近请求',
 
+    // slot disclosure: drafting + expert lookups
+    'Drafting': '草稿生成', 'Draft': '草稿', 'Drafts': '草稿数',
+    'accepted': '已接受', 'Rejected': '已拒绝', 'in VRAM': '在显存中',
+    'Expert lookups': '专家查找', 'Expert lookups served': '专家查找分布',
+    'Average window': '平均窗口', 'Tokens / step': '每步 token 数',
+    'Acceptance by draft position, 1 to ': '按草稿位置的接受率，第 1 到 ',
+
     // support / misc
     'GitHub Sponsors': 'GitHub Sponsors', 'monthly or one-time': '按月或一次性',
     'Ko-fi': 'Ko-fi', 'PayPal': 'PayPal', 'one-time': '一次性',
@@ -133,6 +140,8 @@
     [/(\d+) of (\d+)/g, '$1 / $2'],
     [/(\d+) warn\b/g, '$1 警告'],
     [/(\d+) lines\b/g, '$1 行'],
+    [/\bDraft ([\d.]+)/g, '草稿 $1'],
+    [/\b(\d+) accepted\b/g, '$1 已接受'],
     [/slots? · /g, ' 个槽位 · '],
     [/slot · /g, ' 个槽位 · '],
     [/ tok\/s/g, ' tok/s'],
