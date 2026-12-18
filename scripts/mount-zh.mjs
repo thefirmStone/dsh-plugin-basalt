@@ -7,7 +7,9 @@
  * the web directory alone is not reachable. To get http://127.0.0.1:8080/zh/
  * this script does two things, both idempotent and reversible:
  *
- *   1. writes monitor-zh.html to <appDir>/serve/web/zh.html
+ *   1. writes zh.html and zh-i18n.js into <appDir>/serve/web/ (the Chinese page
+ *      reuses Basalt's own index.html structure and app.css, so it looks
+ *      identical; zh-i18n.js translates the visible strings at runtime)
  *   2. adds one `/zh` branch to <appDir>/serve/handler.py, guarded by marker
  *      comments, keeping a backup of the original file for unmount
  *
@@ -50,6 +52,7 @@ export function mountZh(appDir) {
   const webDir = join(appDir, 'serve', 'web')
   const handler = join(appDir, 'serve', 'handler.py')
   const zh = join(webDir, 'zh.html')
+  const i18n = join(webDir, 'zh-i18n.js')
   if (!existsSync(handler)) throw new Error(`handler.py not found under ${appDir}`)
   if (!existsSync(webDir)) throw new Error(`serve/web directory not found under ${appDir}`)
 
@@ -59,23 +62,26 @@ export function mountZh(appDir) {
     writeFileSync(backup, readFileSync(handler, 'utf8'), 'utf8')
   }
 
-  const src = readFileSync(join(PLUGIN_ROOT, 'monitor-zh.html'), 'utf8')
-  writeFileSync(zh, src, 'utf8')
+  /* The Chinese page reuses Basalt's own index.html structure and app.css, so
+   * it stays visually identical. zh-i18n.js translates DOM strings at runtime. */
+  writeFileSync(zh, readFileSync(join(PLUGIN_ROOT, 'zh.html'), 'utf8'), 'utf8')
+  writeFileSync(i18n, readFileSync(join(PLUGIN_ROOT, 'zh-i18n.js'), 'utf8'), 'utf8')
 
-  if (alreadyMounted) return { mounted: true, already: true, zh, handler, needsRestart: false }
+  if (alreadyMounted) return { mounted: true, already: true, zh, i18n, handler, needsRestart: false }
   let py = readFileSync(handler, 'utf8')
   if (!py.includes(ANCHOR)) {
     throw new Error('the /api-monitor anchor is missing; this Basalt version may need a different patch')
   }
   py = py.replace(ANCHOR, BLOCK + ANCHOR)
   writeFileSync(handler, py, 'utf8')
-  return { mounted: true, already: false, zh, handler, needsRestart: true }
+  return { mounted: true, already: false, zh, i18n, handler, needsRestart: true }
 }
 
 /** Remove the patch and the page. Restores the saved original handler.py. */
 export function unmountZh(appDir) {
   const handler = join(appDir, 'serve', 'handler.py')
   const zh = join(appDir, 'serve', 'web', 'zh.html')
+  const i18n = join(appDir, 'serve', 'web', 'zh-i18n.js')
   const backup = handler + BACKUP_SUFFIX
   let removed = false
   if (existsSync(backup)) {
@@ -88,7 +94,8 @@ export function unmountZh(appDir) {
     removed = true
   }
   if (existsSync(zh)) rmSync(zh, { force: true })
-  return { unmounted: removed, handler, zh, needsRestart: removed }
+  if (existsSync(i18n)) rmSync(i18n, { force: true })
+  return { unmounted: removed, handler, zh, i18n, needsRestart: removed }
 }
 
 const invoked = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)

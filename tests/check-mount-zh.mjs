@@ -32,7 +32,8 @@ writeFileSync(handler, original, 'utf8')
 
 const r1 = mountZh(dir)
 ok(r1.mounted && !r1.already && r1.needsRestart, 'first mount writes the page and patches the handler')
-ok(existsSync(join(web, 'zh.html')), 'zh.html is written into the web dir')
+ok(existsSync(join(web, 'zh.html')) && existsSync(join(web, 'zh-i18n.js')),
+  'zh.html and zh-i18n.js are written into the web dir')
 const patched = readFileSync(handler, 'utf8')
 ok(patched.includes('if path == "/zh":') && patched.includes('zh.html'), 'the handler gained the /zh route')
 ok(patched.includes('# >>> dsh-plugin-basalt:zh-mount') &&
@@ -41,13 +42,15 @@ ok(existsSync(handler + '.dsh-zh-backup'), 'the original handler is backed up')
 
 const r2 = mountZh(dir)
 ok(r2.already && !r2.needsRestart, 'a second mount is a no-op (idempotent)')
-ok(readFileSync(join(web, 'zh.html'), 'utf8') === readFileSync(new URL('../monitor-zh.html', import.meta.url), 'utf8'),
-  'a repeat mount refreshes zh.html from the plugin source')
+ok(readFileSync(join(web, 'zh.html'), 'utf8') === readFileSync(new URL('../zh.html', import.meta.url), 'utf8') &&
+   readFileSync(join(web, 'zh-i18n.js'), 'utf8') === readFileSync(new URL('../zh-i18n.js', import.meta.url), 'utf8'),
+  'a repeat mount refreshes zh.html and zh-i18n.js from the plugin source')
 
 const r3 = unmountZh(dir)
 ok(r3.unmounted && r3.needsRestart, 'unmount restores the original handler')
 ok(readFileSync(handler, 'utf8') === original, 'the handler is byte-for-byte the original after unmount')
-ok(!existsSync(join(web, 'zh.html')), 'zh.html is removed on unmount')
+ok(!existsSync(join(web, 'zh.html')) && !existsSync(join(web, 'zh-i18n.js')),
+  'zh.html and zh-i18n.js are removed on unmount')
 
 /* A handler without the anchor must fail loudly rather than silently do nothing. */
 writeFileSync(handler, 'def do_GET(self):\n    pass\n', 'utf8')

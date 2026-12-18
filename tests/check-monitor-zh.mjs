@@ -1,9 +1,10 @@
-/* check-monitor-zh.mjs — the Chinese page mounted under Basalt's own port (/zh/).
+/* check-monitor-zh.mjs — the Chinese monitor is the original page, translated.
  *
- * Unlike the DSH-side monitor, this page is served by Basalt itself, so it must
- * read Basalt's native API directly (state stream, logs stream, /v1/status),
- * send the shared session API key, and render Chinese without depending on any
- * /plugin-basalt/* route. This check renders it in jsdom with mocked streams.
+ * zh.html must mirror Basalt's index.html structure and reference the same
+ * app.css/app.js, so the layout is identical. A small runtime layer (zh-i18n.js)
+ * translates the visible strings. This check compares the two pages and runs
+ * the translation layer in jsdom against a real-ish DOM to catch untranslated
+ * labels. It runs offline against the copies in this repo.
  */
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
@@ -14,75 +15,65 @@ const ok = (cond, msg) => {
   if (!cond) failures++
 }
 
-const html = readFileSync(new URL('../monitor-zh.html', import.meta.url), 'utf8')
+const zh = readFileSync(new URL('../zh.html', import.meta.url), 'utf8')
+const i18n = readFileSync(new URL('../zh-i18n.js', import.meta.url), 'utf8')
+const upstream = readFileSync('E:/AISpace/basalt/app/serve/web/index.html', 'utf8')
 
-/* --- static guarantees -------------------------------------------------- */
-ok(html.includes('lang="zh"') && html.includes('Basalt 本地推理监控 · 中文'), 'Chinese document and title')
-ok(html.includes('/api/state/stream') && html.includes('/api/logs/stream') && html.includes('/v1/status'),
-  'the page reads Basalt native API routes directly')
-ok(!html.includes('/plugin-basalt/'), 'the page has no DSH-side route dependency')
-ok(!html.includes('new EventSource('), 'the page uses fetch streams, so an Authorization header can be sent')
-ok(html.includes('sessionStorage.getItem(\'basalt.key\')') && html.includes('Authorization: `Bearer ${apiKey}`'),
-  'the page shares the session API key and sends it as a bearer token')
-ok(html.includes("replace(/[&<>\"']/g"), 'rendered values are HTML-escaped')
-ok(html.includes('href="/"'), 'the page links back to the original monitor at /')
+/* --- structure parity with the original page -------------------------- */
+const ids = (s) => [...s.matchAll(/id="([^"]+)"/g)].map((m) => m[1]).sort()
+const zhIds = ids(zh), upIds = ids(upstream)
+const missing = upIds.filter((x) => !zhIds.includes(x))
+ok(missing.length === 0, `the Chinese page keeps every original element id (missing: ${missing.join(',') || 'none'})`)
+ok(zh.includes('class="top"') && zh.includes('class="hero"') && zh.includes('class="panel"') &&
+   zh.includes('class="tail"') && zh.includes('class="pane logs"'),
+  'the Chinese page keeps the original top/hero/panel/tail structure')
+ok(zh.includes('/web/app.css') && zh.includes('/web/app.js') && zh.includes('/web/logs.js'),
+  'the Chinese page loads the original stylesheet and scripts')
+ok(zh.includes('zh-i18n.js'), 'the translation layer is loaded')
+ok(zh.includes('<base href="/">'), 'a base href keeps app.js relative API paths working under /zh/')
+ok(!zh.includes('href="web/') && !zh.includes('src="web/'), 'asset paths are absolute, not /zh/-relative')
 
-/* --- render with mocked Basalt streams ---------------------------------- */
-const stateFrame = {
-  engine: { model: 'qwen4-35b-a3b', version: 'basalt 1.2.3', context: 524288,
-    kv: 'int8', spec: 8, quant: 'NVFP4', expert_slots: 6229, vram_free_mib: 4096 },
-  live: { state: 'generating', queued: 2, slots: { active: 3, total: 4 },
-    queue: [{ prompt_tokens: 1200, waited_s: 4 }], tok_s: 61.2, prefill_tok_s_mean: 162, load: {} },
-  slots: [{ id: 0, is_processing: true, state: 'decoding', tok_s: 58.1,
-    generated: 420, ctx_used: 201000, n_ctx: 524288 }],
-  requests: [{ time: 1797496442, path: '/v1/chat/completions', output_tokens: 443, decode_tok_s: 52.3, ttft_s: 5.11 }],
-  totals: { requests: 128, written: 2500000, prompt: 4000000 },
-  hardware: { gpus: [{ name: 'RTX 5070 Ti', mem_used: 61234567890, mem_total: 87960960384,
-    util: 42.5, temp: 61, power: 168 }], ram_used: 12345678900, ram_total: 34000000000, cpu: 12.4 },
-  experts_map: { tier: [0, 0, 1, 0] },
-  best: { decode: { tok_s: 55 }, prefill: { tok_s: 160 } },
-  models: [{ id: 'qwen4-35b-a3b' }],
-}
-const logsFrame = { lines: [{ id: 1, t: 1797496442, lvl: 'warn', msg: 'a warning line' }], next: 1 }
-
-const dom = new JSDOM(html, { url: 'http://127.0.0.1:8080/zh/', runScripts: 'outside-only' })
+/* --- translation coverage in jsdom ------------------------------------ */
+const dom = new JSDOM(zh, { url: 'http://127.0.0.1:8080/zh/', runScripts: 'outside-only' })
 const win = dom.window
-win.TextDecoder = TextDecoder
-win.AbortController = AbortController
-win.ReadableStream = ReadableStream
+win.eval(i18n)
+const doc = win.document
 
-const seenHeaders = []
-const sseBody = (frame) => new ReadableStream({
-  start(c) { c.enqueue(new TextEncoder().encode(`data:${JSON.stringify(frame)}\n\n`)) },
-})
-win.fetch = async (url, opts) => {
-  seenHeaders.push({ url, headers: (opts && opts.headers) || {} })
-  if (url.includes('/v1/status')) {
-    return { status: 200, ok: true, json: async () => ({ uptime_s: 3725, api_key: false }) }
-  }
-  if (url.includes('state/stream')) return { status: 200, ok: true, body: sseBody(stateFrame) }
-  if (url.includes('logs/stream')) return { status: 200, ok: true, body: sseBody(logsFrame) }
-  return { status: 404, ok: false }
-}
-win.sessionStorage.setItem('basalt.key', 'testkey')
+ok(doc.title === 'Basalt 本地推理监控', `page title is Chinese (got: ${doc.title})`)
+ok(doc.getElementById('unload').textContent === '卸载', 'the unload button is translated')
+ok(doc.getElementById('state').textContent === '连接中', 'the connect state is translated')
+ok(doc.getElementById('log-status').textContent === '连接中', 'the log status is translated')
 
-win.eval(html.split('<script>')[1].split('</script>')[0])
-await new Promise((r) => setTimeout(r, 60))
+/* simulate app.js injecting dynamic labels, then let the observer translate */
+doc.getElementById('dec-k').textContent = 'Decode'
+doc.getElementById('pre-k').innerHTML = 'Prefill<span>last request</span>'
+doc.getElementById('tabs').innerHTML =
+  '<button role="tab">Requests</button><button role="tab">Slots</button>' +
+  '<button role="tab">Hardware</button><button role="tab">Logs</button>'
+const tooltip = doc.createElement('div')
+tooltip.title = 'Best 162.0 tok/s (r_1, 443 tokens, 12:30)'
+doc.body.append(tooltip)
+await new Promise((r) => setTimeout(r, 30))
 
-const text = win.document.body.textContent
-ok(text.includes('qwen4-35b-a3b') && text.includes('basalt 1.2.3'), 'rendered model and engine from the state frame')
-ok(text.includes('RTX 5070 Ti') && text.includes('57.0 GiB'), 'rendered GPU name and VRAM')
-ok(text.includes('3 / 4') && text.includes('排队请求'), 'rendered live slot occupancy and queue')
-ok(text.includes('61.2 tok/s'), 'rendered the live decode speed')
-ok(text.includes('/v1/chat/completions'), 'rendered recent requests')
-ok(text.includes('1 小时'), 'rendered uptime from /v1/status')
-ok(seenHeaders.length >= 3 && seenHeaders.every((h) => (h.headers.Authorization || '').includes('testkey')),
-  'all three API calls carry the shared bearer key')
-win.document.getElementById('log-toggle').click()
+ok(doc.getElementById('dec-k').textContent === '生成', 'dynamic "Decode" is translated')
+ok(doc.getElementById('pre-k').textContent.includes('预填充'), 'dynamic "Prefill" is translated')
+ok(doc.getElementById('pre-k').textContent.includes('最近请求'), '"last request" phrase is translated')
+const tabs = [...doc.querySelectorAll('#tabs button')].map((b) => b.textContent)
+ok(tabs.join('/') === '请求/槽位/硬件/日志', `dynamic tab labels are translated (got: ${tabs.join('/')})`)
+ok(tooltip.title.includes('最佳 162.0 tok/s'), `tooltip phrase is translated (got: ${tooltip.title})`)
+
+/* things that must NOT be translated */
+const host = doc.createElement('span')
+host.textContent = 'qwen4-35b-a3b'
+doc.body.append(host)
+const path = doc.createElement('span')
+path.textContent = 'E:/AISpace/basalt/app'
+doc.body.append(path)
 await new Promise((r) => setTimeout(r, 20))
-ok(win.document.body.textContent.includes('a warning line'), 'log tail renders after expanding')
+ok(host.textContent === 'qwen4-35b-a3b' && path.textContent === 'E:/AISpace/basalt/app',
+  'model ids and paths are left untouched')
 
 console.log(failures === 0
-  ? '\ncheck-monitor-zh: PASS — the /zh/ page renders Chinese from Basalt native API'
+  ? '\ncheck-monitor-zh: PASS — Chinese page mirrors the original and translates its strings'
   : `\ncheck-monitor-zh: FAIL (${failures})`)
 process.exit(failures === 0 ? 0 : 1)

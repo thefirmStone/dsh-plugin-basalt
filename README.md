@@ -168,8 +168,11 @@ fresh build.
 
 Basalt serves its own port in-process from `serve/handler.py`, which has no `/zh`
 route and whose `/web/` route only serves flat css/js/png files. To make
-`http://127.0.0.1:8080/zh/` work, the mount writes `monitor-zh.html` into
-Basalt's web directory and adds one guarded route to `handler.py`:
+`http://127.0.0.1:8080/zh/` work, the mount writes `zh.html` and `zh-i18n.js`
+into Basalt's web directory and adds one guarded route to `handler.py`. The
+page mirrors Basalt's own `index.html` and loads the same `app.css`/`app.js`,
+so it is visually identical to the original monitor; `zh-i18n.js` translates
+the visible strings at runtime.
 
 ```sh
 node scripts/mount-zh.mjs --app-dir E:/AISpace/basalt/app
@@ -203,7 +206,7 @@ node tests/check-ui-a11y.mjs        # accessibility, confirmations, glossary
 node tests/check-client-build.mjs   # client.js == fresh build of ui/ + locale/
 node tests/check-ui-render.mjs      # client.js renders (SSR) in en + zh
 node tests/check-monitor.mjs        # the DSH-side Chinese monitor page
-node tests/check-monitor-zh.mjs     # the /zh/ page renders from Basalt native API
+node tests/check-monitor-zh.mjs     # /zh/ mirrors the original page and translates its strings
 node tests/check-mount-zh.mjs       # the /zh/ mount is idempotent and reversible
 ```
 

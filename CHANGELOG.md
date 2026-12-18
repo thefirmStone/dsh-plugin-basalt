@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.7.14 — 2026-12-18
+
+### Changed
+
+- The `/zh/` page is now a **faithful Chinese translation of Basalt's own
+  monitor**, not a separate design: `zh.html` mirrors the original `index.html`
+  and loads the same `app.css`/`app.js`/`logs.js`, so the layout and live charts
+  are identical. A `<base href="/">` keeps the original relative API paths
+  working under `/zh/`. `zh-i18n.js` translates the visible labels at runtime
+  (header, tabs, hero, tooltips, tables, the pricing dialog), while leaving
+  model ids, paths and server-provided values untouched.
+
+### Fixed
+
+- The mount now writes both `zh.html` and `zh-i18n.js` and removes both on
+  unmount; `check-monitor-zh.mjs` checks structural parity with the installed
+  `index.html` and exercises the translation layer in jsdom.
+
 ## 1.7.13 — 2026-12-18
 
 ### Fixed

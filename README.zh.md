@@ -171,7 +171,7 @@ node tests/check-ui-a11y.mjs        # 无障碍、确认条、术语表
 node tests/check-client-build.mjs   # client.js == ui/ + locale/ 的重新构建
 node tests/check-ui-render.mjs      # client.js 在 en + zh 下能渲染（SSR）
 node tests/check-monitor.mjs        # DSH 端口中文监控页的路由与入口
-node tests/check-monitor-zh.mjs     # /zh/ 页面从 Basalt 原生 API 渲染
+node tests/check-monitor-zh.mjs     # /zh/ 与原始页同构并翻译其文案
 node tests/check-mount-zh.mjs       # /zh/ 挂载幂等且可回退
 ```
 
