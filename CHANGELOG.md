@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.15 — 2026-12-18
+
+### Fixed
+
+- Completed the translation dictionary for `/zh/`: live phase states
+  (Thinking/Decoding/Reading/Waking up), slot and request detail labels
+  (Output/Prompt/Elapsed/Cache hit/Avg window/Tokens per step), hardware and
+  stats labels (Load/Power/Temp/VRAM/RAM/PCIe/Throttling/RAM bandwidth/Uptime),
+  empty states (No slots in use/Queue empty/No GPU readings), and the support
+  dialog. Numeric phrases such as "3 queued", "8 warn", "N lines" are now
+  translated too. Model ids, paths and server-provided values stay untouched.
+
 ## 1.7.14 — 2026-12-18
 
 ### Changed

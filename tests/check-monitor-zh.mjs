@@ -62,6 +62,21 @@ const tabs = [...doc.querySelectorAll('#tabs button')].map((b) => b.textContent)
 ok(tabs.join('/') === '请求/槽位/硬件/日志', `dynamic tab labels are translated (got: ${tabs.join('/')})`)
 ok(tooltip.title.includes('最佳 162.0 tok/s'), `tooltip phrase is translated (got: ${tooltip.title})`)
 
+/* more labels that app.js injects at runtime */
+const more = doc.createElement('div')
+more.innerHTML =
+  '<span>Thinking</span><span>Decoding</span><span>Running</span><span>Weights</span>' +
+  '<span>Cache hit</span><span>Queue empty · no request is waiting</span><span>No GPU readings.</span>' +
+  '<span>Load failed</span><span>RAM bandwidth</span><span>Tokens written</span>' +
+  '<button>Requests<span>3 queued</span></button>'
+doc.body.append(more)
+await new Promise((r) => setTimeout(r, 30))
+const moreText = more.textContent
+ok(!/\b(Thinking|Decoding|Running|Weights|Load failed|RAM bandwidth|Tokens written|No GPU readings)\b/.test(moreText),
+  `runtime-injected labels are translated (got: ${moreText})`)
+ok(moreText.includes('缓存命中') && moreText.includes('队列为空') && moreText.includes('无显卡读数'),
+  'the newly injected labels use Chinese')
+
 /* things that must NOT be translated */
 const host = doc.createElement('span')
 host.textContent = 'qwen4-35b-a3b'
