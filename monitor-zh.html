@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basalt 本地推理监控 · 中文</title>
+<style>
+  :root {
+    --fg:#1f2328; --fg-2:#59636e; --border:#d0d7de; --bg-elev:#f6f8fa;
+    --accent:#1f6feb; --ok:#1a7f37; --warn:#9a6700; --err:#cf222e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg:#e6edf3; --fg-2:#9198a1; --border:#30363d; --bg-elev:#161b22;
+      --accent:#58a6ff; --ok:#3fb950; --warn:#d29922; --err:#f85149;
+    }
+  }
+  body { margin:0; padding:20px; font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif; color:var(--fg); }
+  h1 { font-size:18px; margin:0; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--fg-2); margin:22px 0 8px; }
+  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid var(--border); }
+  .badge { display:inline-flex; align-items:center; gap:6px; padding:2px 9px; border-radius:999px; border:1px solid var(--border); background:var(--bg-elev); font-size:12px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#8b949e; }
+  .dot.on{background:var(--ok)} .dot.off{background:var(--err)} .dot.warn{background:var(--warn)}
+  .spacer { flex:1; }
+  a,button,input { font:inherit; font-size:12px; padding:4px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg-elev); color:var(--fg); }
+  a { text-decoration:none; } a.primary { border-color:var(--accent); color:var(--accent); }
+  button { cursor:pointer; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px; }
+  .cell { border:1px solid var(--border); border-radius:8px; padding:8px 10px; background:var(--bg-elev); min-width:0; }
+  .cell .k { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--fg-2); }
+  .cell .v { font-size:14px; font-variant-numeric:tabular-nums; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th,td { padding:5px 8px 5px 0; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+  th { color:var(--fg-2); font-weight:600; font-size:11px; }
+  .warn{color:var(--warn)} .err{color:var(--err)} .note{color:var(--fg-2); font-size:12px}
+  .auth { display:none; align-items:center; gap:8px; margin-top:10px; }
+  .auth.show { display:flex; }
+  footer { margin-top:28px; padding-top:12px; border-top:1px solid var(--border); font-size:12px; color:var(--fg-2); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Basalt 本地推理监控 · 中文</h1>
+  <span class="badge"><i class="dot" id="dot"></i><span id="head">连接中…</span></span>
+  <span class="spacer"></span>
+  <a class="primary" id="native" href="/">原始监控页</a>
+</header>
+
+<form class="auth" id="auth">
+  <label for="key">API key</label>
+  <input id="key" type="password" autocomplete="off" placeholder="此服务需要 API key">
+  <button type="submit">连接</button>
+</form>
+
+<h2>服务状态</h2>
+<div class="grid" id="status"></div>
+
+<h2>本机硬件与显存</h2>
+<div class="grid" id="hardware"></div>
+
+<h2>运行指标</h2>
+<div class="grid" id="metrics"></div>
+
+<h2>队列</h2>
+<div class="grid" id="queue"></div>
+
+<h2>活跃槽位</h2>
+<div class="grid" id="slots"></div>
+
+<h2>最近请求</h2>
+<div id="recent"><div class="note">暂无请求</div></div>
+
+<h2>日志</h2>
+<div><button id="log-toggle">显示日志</button> <span class="note" id="log-count"></span></div>
+<div id="logs"></div>
+
+<footer>本页由 dsh-plugin-basalt 挂载到 Basalt 服务（<code>/zh/</code>），数据直接来自本机 Basalt 的状态流与日志流。</footer>
+
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const esc = v => String(v == null ? '—' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const num = (v, d) => (typeof v === 'number' && Number.isFinite(v)) ? v.toLocaleString('zh-CN',{minimumFractionDigits:d||0,maximumFractionDigits:d||0}) : '—'
+const gib = v => (typeof v === 'number' && Number.isFinite(v)) ? (v/1024**3).toFixed(1)+' GiB' : '—'
+const clock = s => (typeof s === 'number' && Number.isFinite(s)) ? new Date(s*1000).toLocaleTimeString('zh-CN',{hour12:false}) : '—'
+const uptime = s => {
+  if (typeof s !== 'number' || s < 0) return '—'
+  const d=Math.floor(s/86400), h=Math.floor((s%86400)/3600), m=Math.floor((s%3600)/60)
+  return d>0 ? `${d} 天 ${h} 小时` : (h>0 ? `${h} 小时 ${m} 分` : `${m} 分`)
+}
+const cell = (k,v) => `<div class="cell"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`
+
+/* API key is shared with the original monitor page's session.
+ * fetch streams are used instead of EventSource so Authorization can be sent. */
+let apiKey
+try { apiKey = sessionStorage.getItem('basalt.key') || '' } catch (_) { apiKey = '' }
+const authHeaders = () => apiKey ? { Authorization: `Bearer ${apiKey}` } : {}
+
+let M = null           // latest state frame
+let uptimeS = null     // from /v1/status (state stream has no uptime)
+let logsOn = false
+let logLines = []
+
+function head(text, cls) { $('dot').className = 'dot ' + (cls||''); $('head').textContent = text }
+
+/* ---- renderers ---- */
+function renderStatus() {
+  const e = (M && M.engine) || {}, lv = (M && M.live) || {}, ld = lv.load || {}
+  const cells = [
+    ['模型', e.model],
+    ['引擎', e.version],
+    ['上下文', e.context != null ? num(e.context)+' token' : '—'],
+    ['运行时长', uptime(uptimeS)],
+    ['状态', lv.state || '—'],
+  ]
+  if (lv.phase) cells.push(['阶段', lv.phase])
+  if (Number.isFinite(ld.percent)) cells.push(['加载进度', ld.percent+'%'])
+  if (M && Array.isArray(M.models)) cells.push(['已载入模型', M.models.length])
+  $('status').innerHTML = cells.map(c => cell(c[0],c[1])).join('')
+}
+function renderHardware() {
+  const hw = (M && M.hardware) || {}, g = (hw.gpus||[])[0] || {}, e = (M && M.engine) || {}
+  const cells = [
+    ['显卡', g.name || '—'],
+    ['显存', (g.mem_used != null && g.mem_total != null) ? `${gib(g.mem_used)} / ${gib(g.mem_total)}` : '—'],
+    ['显存利用率', g.util != null ? num(g.util,1)+'%' : '—'],
+    ['温度', g.temp != null ? num(g.temp,0)+' ℃' : '—'],
+    ['功率', g.power != null ? num(g.power,0)+' W' : '—'],
+    ['内存', (hw.ram_used != null ? gib(hw.ram_used) : '—')+' / '+(hw.ram_total != null ? gib(hw.ram_total) : '—')],
+    ['CPU 利用率', hw.cpu != null ? num(hw.cpu,1)+'%' : '—'],
+    ['专家槽位', e.expert_slots != null ? num(e.expert_slots) : '—'],
+    ['空闲显存', e.vram_free_mib != null ? gib(e.vram_free_mib) : '—'],
+  ]
+  const tiers = (M && M.experts_map && M.experts_map.tier) || []
+  if (tierCount) {
+    cells.push(['专家分布', `显存 ${tierCount.vram} / 内存 ${tierCount.ram} / 共 ${tiers.length}`])
+  }
+  $('hardware').innerHTML = cells.map(c => cell(c[0],c[1])).join('')
+}
+let tierCount = null
+function renderMetrics() {
+  const lv = (M && M.live) || {}, t = (M && M.totals) || {}, e = (M && M.engine) || {}, best = (M && M.best) || {}
+  const bDecode = best.decode && Number.isFinite(best.decode.tok_s) ? num(best.decode.tok_s,1)+' tok/s' : '—'
+  const cells = [
+    ['生成速度', (lv.state === 'generating' && Number.isFinite(lv.tok_s)) ? num(lv.tok_s,1)+' tok/s' : bDecode],
+    ['预填充速度', Number.isFinite(lv.prefill_tok_s_mean) ? num(lv.prefill_tok_s_mean,0)+' tok/s' : '—'],
+    ['KV 精度', e.kv],
+    ['草稿窗口', e.spec != null ? num(e.spec) : '—'],
+    ['量化', e.quant],
+    ['总请求', t.requests != null ? num(t.requests) : '—'],
+    ['总输出', t.written != null ? num(t.written) : '—'],
+    ['提示词', t.prompt != null ? num(t.prompt) : '—'],
+  ]
+  $('metrics').innerHTML = cells.map(c => cell(c[0],c[1])).join('')
+}
+function renderQueue() {
+  const lv = (M && M.live) || {}, info = lv.slots || {}, cells = []
+  if (Number.isFinite(info.active) && Number.isFinite(info.total)) cells.push(['占用槽位', `${info.active} / ${info.total}`])
+  if (Number.isFinite(lv.queued)) cells.push(['排队请求', num(lv.queued)])
+  if (Array.isArray(lv.queue) && lv.queue.length) cells.push(['排队详情', lv.queue.map(q => `${num(q.prompt_tokens)} 字（等待 ${num(q.waited_s)} 秒）`).join('；')])
+  $('queue').innerHTML = cells.length ? cells.map(c => cell(c[0],c[1])).join('') : '<div class="note">无排队</div>'
+}
+function renderSlots() {
+  const slots = Array.isArray(M && M.slots) ? M.slots.filter(s => s && s.is_processing) : []
+  $('slots').innerHTML = slots.length ? slots.map(s => `<div class="cell">
+    <div class="k">槽位 ${esc(s.id)} · ${esc(s.state)}</div>
+    <div class="v">${num(s.tok_s,1)} tok/s</div>
+    <div class="note">已生成 ${num(s.generated)} · 上下文 ${num(s.ctx_used)} / ${num(s.n_ctx)}</div>
+  </div>`).join('') : '<div class="note">暂无进行中的请求</div>'
+}
+function renderRecent() {
+  const rows = Array.isArray(M && M.requests) ? M.requests.slice(0,8) : []
+  $('recent').innerHTML = rows.length
+    ? '<table><thead><tr><th>时间</th><th>接口</th><th>输出</th><th>速度</th><th>首 token</th></tr></thead><tbody>'
+      + rows.map(r => `<tr><td>${esc(clock(r.time))}</td><td>${esc(r.path||'—')}</td><td>${num(r.output_tokens)} tok</td><td>${Number.isFinite(r.decode_tok_s)?num(r.decode_tok_s,1)+' tok/s':'—'}</td><td>${Number.isFinite(r.ttft_s)?r.ttft_s.toFixed(2)+' s':'—'}</td></tr>`).join('')
+      + '</tbody></table>'
+    : '<div class="note">暂无请求</div>'
+}
+function renderLogs() {
+  if (!logsOn) { $('log-count').textContent=''; return }
+  $('log-count').textContent = logLines.length ? `共 ${logLines.length} 行` : ''
+  $('logs').innerHTML = logLines.length
+    ? '<div class="cell">'+logLines.slice(-30).map(l => `<div class="${l.lvl==='warn'||l.lvl==='err'?'warn':'note'}">${esc(clock(l.t))} ${esc(l.lvl)} ${esc(l.msg)}</div>`).join('')+'</div>'
+    : '<div class="note">暂无日志</div>'
+}
+function draw() {
+  if (!M) return
+  renderStatus(); renderHardware(); renderMetrics(); renderQueue(); renderSlots(); renderRecent()
+}
+
+/* ---- SSE over fetch (Authorization-capable) ---- */
+function sse(url, onData, onState) {
+  const ac = new AbortController()
+  let reader
+  (async () => {
+    try {
+      onState && onState('connecting')
+      const r = await fetch(url, { signal: ac.signal, cache:'no-store', headers: authHeaders() })
+      if (ac.signal.aborted) return
+      if (r.status === 401) { onState && onState('locked'); return }
+      if (!r.ok || !r.body) throw new Error('HTTP '+r.status)
+      onState && onState('live')
+      reader = r.body.getReader()
+      const dec = new TextDecoder()
+      let buf = ''
+      while (!ac.signal.aborted) {
+        const { value, done } = await reader.read()
+        if (done) throw new Error('closed')
+        buf += dec.decode(value, { stream:true })
+        let i
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const frame = buf.slice(0, i); buf = buf.slice(i+2)
+          let data = ''
+          for (const line of frame.split('\n')) {
+            if (line.startsWith('data:')) data += line.slice(5).replace(/^ /, '')
+          }
+          if (data) { try { onData(JSON.parse(data)) } catch (_) {} }
+        }
+      }
+    } catch (e) {
+      if (ac.signal.aborted) return
+      onState && onState('offline')
+      setTimeout(() => { if (!ac.signal.aborted) sse(url, onData, onState) }, 2000)
+    } finally {
+      if (reader) { try { await reader.cancel() } catch (_) {} try { reader.releaseLock() } catch (_) {} }
+    }
+  })()
+  return () => ac.abort()
+}
+
+/* uptime is only in /v1/status, not in the state stream. */
+async function loadStatus() {
+  try {
+    const r = await fetch('/v1/status', { cache:'no-store', headers: authHeaders() })
+    if (r.status === 401) { $('auth').classList.add('show'); return }
+    if (!r.ok) return
+    const s = await r.json()
+    if (Number.isFinite(s.uptime_s)) uptimeS = s.uptime_s
+    $('auth').classList.remove('show')
+    renderStatus()
+  } catch (_) { /* the state stream still drives the page */ }
+}
+
+sse('/api/state/stream', data => {
+  M = data
+  const tiers = (data.experts_map && data.experts_map.tier) || []
+  const names = ['vram','peer','ram','file']
+  tierCount = { vram:0, peer:0, ram:0, file:0 }
+  for (const t of tiers) { const k = names[t]; if (k) tierCount[k]++ }
+  head('服务在线','on'); draw()
+}, state => {
+  if (state === 'locked') { head('需要 API key','warn'); $('auth').classList.add('show') }
+  else if (state === 'offline') head('重连中…','warn')
+  else if (state === 'connecting') head('连接中…','')
+})
+
+let lastLog = null, logInstance = null
+sse('/api/logs/stream', data => {
+  if (data.reset || (logInstance !== null && data.instance_id && logInstance !== data.instance_id)) { logLines = []; lastLog = null }
+  logInstance = data.instance_id || logInstance
+  const fresh = (data.lines||[]).filter(l => lastLog === null || (l.id != null && l.id > lastLog))
+  const seen = new Set(logLines.map(l => l.id))
+  for (const l of fresh) {
+    if (l.id != null && seen.has(l.id)) continue
+    seen.add(l.id)
+    logLines.push({ id:l.id, t:l.t, lvl:l.lvl||'info', msg:String(l.msg==null?'':l.msg) })
+  }
+  if (logLines.length > 60) logLines.splice(0, logLines.length-60)
+  if (Number.isFinite(data.next)) lastLog = data.next
+  else if (fresh.length) lastLog = fresh[fresh.length-1].id
+  renderLogs()
+})
+
+loadStatus()
+
+$('auth').onsubmit = e => {
+  e.preventDefault()
+  apiKey = $('key').value.trim()
+  try { sessionStorage.setItem('basalt.key', apiKey) } catch (_) {}
+  loadStatus()
+  head('重新连接…','')
+}
+$('log-toggle').onclick = () => {
+  logsOn = !logsOn
+  $('log-toggle').textContent = logsOn ? '收起日志' : '显示日志'
+  renderLogs()
+}
+</script>
+</body>
+</html>

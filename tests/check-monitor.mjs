@@ -53,8 +53,8 @@ ok(html.includes('打开原文监控页'),
   'the page keeps a link to the original English monitor')
 
 /* --- entry point ------------------------------------------------------- */
-ok(page.includes("window.open('/plugin-basalt/monitor', '_blank', 'noopener,noreferrer')"),
-  'the settings page opens the Chinese monitor page in a new tab')
+ok(page.includes("'/zh/'") && page.includes("t('live', 'openZh')"),
+  'the settings page opens the Chinese monitor at Basalt port /zh/')
 ok(en.live && en.live.openZh && zh.live && zh.live.openZh, 'live.openZh is translated in both locales')
 
 /* --- real render in jsdom with mocked plugin routes -------------------- */

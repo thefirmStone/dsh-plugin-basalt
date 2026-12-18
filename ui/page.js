@@ -744,7 +744,14 @@
             h('button', {
               type: 'button',
               style: S.button,
-              onClick: () => window.open('/plugin-basalt/monitor', '_blank', 'noopener,noreferrer'),
+              disabled: !monitorUrl,
+              onClick: () => {
+                /* The Chinese page is mounted by the plugin under Basalt's own
+                 * port (/zh/), next to the original monitor, not on the DSH
+                 * port. Fall back to the DSH-served copy if it is not mounted. */
+                if (monitorUrl) window.open(monitorUrl.replace(/\/+$/, '') + '/zh/', '_blank', 'noopener,noreferrer')
+                else window.open('/plugin-basalt/monitor', '_blank', 'noopener,noreferrer')
+              },
             }, t('live', 'openZh')),
           ),
         ))

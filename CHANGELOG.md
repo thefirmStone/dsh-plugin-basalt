@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.7.13 — 2026-12-18
+
+### Fixed
+
+- The Chinese monitor page now lives under **Basalt's own port** at
+  `http://127.0.0.1:8080/zh/`, next to the original monitor, instead of on the
+  DSH GUI port. The settings-page button opens that URL directly.
+- The `/zh/` page reads Basalt's native `/api/state/stream`, `/api/logs/stream`
+  and `/v1/status` directly (fetch streams with the shared session API key), so
+  it no longer depends on DSH-side proxy routes.
+
+### Added
+
+- `scripts/mount-zh.mjs`: idempotent, reversible mount that writes
+  `monitor-zh.html` into Basalt's `serve/web/` and adds one guarded `/zh` route
+  to `handler.py`; keeps a backup and restores it byte-for-byte on unmount.
+  Basalt must be restarted after mounting/unmounting.
+- `tests/check-monitor-zh.mjs` (jsdom render of the /zh/ page) and
+  `tests/check-mount-zh.mjs` (mount idempotence/reversibility on a temp tree).
+
 ## 1.7.12 — 2026-12-18
 
 ### Added

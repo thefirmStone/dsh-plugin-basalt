@@ -26,8 +26,10 @@ Everything runs on this machine. No request leaves it.
   address are editable there too (default port 8080); saving restarts the server. A live state
   section streams Basalt's own `api/state/stream` through the Host, so model loading shows the real
   percent and GiB reported by the engine while it happens; a button opens Basalt's full monitor page,
-  and a second button opens a **Chinese-language monitor page** (`/plugin-basalt/monitor`) served by
-  this plugin, which reuses the same snapshot, state stream and logs stream.
+  and a second button opens a **Chinese-language monitor page** served by this
+  plugin. It is mounted under Basalt's own port at `http://127.0.0.1:8080/zh/`,
+  next to the original monitor, and reads Basalt's native state/log streams
+  directly (with the shared session API key) — no DSH-side route involved.
   The live section also lists the busy slots (state, tok/s, generated, context), queued requests and
   the last few completed requests, and a collapsible tail of Basalt's own log stream is proxied too.
   Model settings show the common fields first and hide the tuning knobs behind "Show advanced
@@ -162,6 +164,23 @@ npm run build      # rebuild client.js from ui/ + locale/*.json
 `check-client-build.mjs` fails when the committed `client.js` differs from a
 fresh build.
 
+### Mounting the Chinese monitor under Basalt's port
+
+Basalt serves its own port in-process from `serve/handler.py`, which has no `/zh`
+route and whose `/web/` route only serves flat css/js/png files. To make
+`http://127.0.0.1:8080/zh/` work, the mount writes `monitor-zh.html` into
+Basalt's web directory and adds one guarded route to `handler.py`:
+
+```sh
+node scripts/mount-zh.mjs --app-dir E:/AISpace/basalt/app
+# restart Basalt afterwards — the handler is loaded at startup
+node scripts/mount-zh.mjs --app-dir E:/AISpace/basalt/app --unmount
+```
+
+Both operations are idempotent, keep a backup of the original `handler.py`, and
+restore it byte-for-byte on unmount. The test suite exercises this against a
+temporary fake tree, never the real install.
+
 ```sh
 node tests/check-banner.mjs     # the start-script banner follows the config
 node tests/check-models.mjs     # adapter metadata the registry validates
@@ -183,7 +202,9 @@ node tests/check-live-stream.mjs    # Host SSE proxy wiring for state + logs
 node tests/check-ui-a11y.mjs        # accessibility, confirmations, glossary
 node tests/check-client-build.mjs   # client.js == fresh build of ui/ + locale/
 node tests/check-ui-render.mjs      # client.js renders (SSR) in en + zh
-node tests/check-monitor.mjs        # the Chinese monitor page route and entry
+node tests/check-monitor.mjs        # the DSH-side Chinese monitor page
+node tests/check-monitor-zh.mjs     # the /zh/ page renders from Basalt native API
+node tests/check-mount-zh.mjs       # the /zh/ mount is idempotent and reversible
 ```
 
 The live-server checks need a running server; the rest run offline. Each script

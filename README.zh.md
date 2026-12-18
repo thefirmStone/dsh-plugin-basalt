@@ -23,8 +23,9 @@
   显存、以及可运行模型包的表格（含推荐设置、下载命令、公开评分与包质量）。监听
   端口与绑定地址也可在页面上修改（默认端口 8080）；保存后会重启服务。新增「实时状态」
   区块通过 Host 代理 Basalt 自身的 `api/state/stream`，模型加载时会显示引擎上报的真实
-  百分比和已载入 GiB；另有按钮打开 Basalt 的完整监控页，还有一个**中文监控页**
-   （`/plugin-basalt/monitor`），由本插件托管，复用同样的快照、实时状态流与日志流。
+     百分比和已载入 GiB；另有按钮打开 Basalt 的完整监控页，还有一个**中文监控页**，
+   挂载在 Basalt 自己的端口下：`http://127.0.0.1:8080/zh/`，就在原始监控页旁边。
+   它直接读取 Basalt 原生的状态流与日志流（复用会话里的 API key），不依赖 DSH 端口。
    实时区还会列出占用的槽位
   （状态、tok/s、已生成、上下文）、排队请求和最近完成的请求；Basalt 的日志流也经 Host
   代理成一个可折叠的日志尾部面板。模型设置先显示常用字段，其余调参项收在「显示高级
@@ -169,8 +170,21 @@ node tests/check-live-stream.mjs    # 状态流 + 日志流的 Host SSE 代理�
 node tests/check-ui-a11y.mjs        # 无障碍、确认条、术语表
 node tests/check-client-build.mjs   # client.js == ui/ + locale/ 的重新构建
 node tests/check-ui-render.mjs      # client.js 在 en + zh 下能渲染（SSR）
-node tests/check-monitor.mjs        # 中文监控页的路由与入口
+node tests/check-monitor.mjs        # DSH 端口中文监控页的路由与入口
+node tests/check-monitor-zh.mjs     # /zh/ 页面从 Basalt 原生 API 渲染
+node tests/check-mount-zh.mjs       # /zh/ 挂载幂等且可回退
 ```
+
+挂载中文监控页到 Basalt 端口：
+
+```sh
+node scripts/mount-zh.mjs --app-dir E:/AISpace/basalt/app
+# 之后重启 Basalt —— handler 在启动时加载
+node scripts/mount-zh.mjs --app-dir E:/AISpace/basalt/app --unmount
+```
+
+挂载与卸载都是幂等的，会备份原始 `handler.py`，卸载时逐字节还原。测试在临时目录里
+验证，从不触碰真实安装。
 
 需要运行中服务的检查需要先有服务器；其余离线可跑。每个脚本打印自己的
 `PASS`/`FAIL` 小结，失败时以非零码退出。
