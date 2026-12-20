@@ -364,7 +364,13 @@ async function* readStream(body, signal) {
     if (usage) yield { type: CHUNK.USAGE, usage: toHarnessUsage(usage) }
     yield { type: CHUNK.FINISH, reason: { kind: finishKindFor(stopReason, toolSlots.size) } }
   } finally {
-    try { reader.cancel() } catch { /* ignore */ }
+    try {
+      /* cancel() returns a promise that rejects when the stream is already
+       * errored (e.g. the abort above); an unhandled rejection here is fatal
+       * in the host, so swallow it asynchronously too. */
+      const p = reader.cancel()
+      if (p && typeof p.catch === 'function') p.catch(() => {})
+    } catch { /* ignore */ }
   }
 }
 
@@ -709,6 +715,37 @@ export class BasaltAdapter {
 
     try {
       yield* readStream(res.body, controller.signal)
+    } catch (err) {
+      /* The stream reader throws AbortError when the timeout timer (or the
+       * caller's signal) aborts the fetch mid-read. Letting that escape the
+       * generator becomes a fatal load failure in the host, so it is turned
+       * into the same terminal finish chunk the pre-stream failures yield. */
+      const aborted = err?.name === 'AbortError' || controller.signal.aborted
+      const callerAborted = options.signal?.aborted === true
+      const ms = this.requestTimeoutMs || 600000
+      yield {
+        type: CHUNK.FINISH,
+        reason: aborted && callerAborted
+          ? {
+              kind: 'aborted',
+              failure: { code: 'ABORTED', message: 'the request was cancelled' },
+            }
+          : aborted
+            ? {
+                kind: 'error',
+                failure: {
+                  code: 'TIMEOUT',
+                  message: `Basalt did not finish within ${Math.round(ms / 1000)}s`,
+                },
+              }
+            : {
+                kind: 'error',
+                failure: {
+                  code: 'STREAM_ERROR',
+                  message: `Basalt stream failed: ${err?.message || String(err)}`,
+                },
+              },
+      }
     } finally {
       clearTimeout(timer)
       options.signal?.removeEventListener?.('abort', onAbort)

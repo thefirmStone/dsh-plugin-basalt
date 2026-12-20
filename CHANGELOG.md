@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.17 — 2026-12-20
+
+### Fixed
+
+- A stream aborted mid-read (the 10-minute request timeout, or the caller's
+  AbortController) no longer lets `AbortError` escape the generator and become a
+  `dsh: fatal load failure`. `stream()` now turns an aborted read into a terminal
+  `finish` chunk: `aborted`/`ABORTED` when the caller cancelled, `error`/`TIMEOUT`
+  when our own timeout fired, and `error`/`STREAM_ERROR` for any other read error.
+- `readStream()`'s `reader.cancel()` rejection (when the stream is already
+  errored) is swallowed instead of surfacing as an unhandled rejection.
+- `tests/check-stream-abort.mjs` pins all four outcomes.
+
 ## 1.7.16 — 2026-12-18
 
 ### Fixed

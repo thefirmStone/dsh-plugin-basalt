@@ -205,6 +205,7 @@ node tests/check-live-stream.mjs    # Host SSE proxy wiring for state + logs
 node tests/check-ui-a11y.mjs        # accessibility, confirmations, glossary
 node tests/check-client-build.mjs   # client.js == fresh build of ui/ + locale/
 node tests/check-ui-render.mjs      # client.js renders (SSR) in en + zh
+node tests/check-stream-abort.mjs   # aborted streams end in a finish chunk, never throw
 node tests/check-monitor.mjs        # the DSH-side Chinese monitor page
 node tests/check-monitor-zh.mjs     # /zh/ mirrors the original page and translates its strings
 node tests/check-mount-zh.mjs       # the /zh/ mount is idempotent and reversible
