@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.18 — 2026-12-24
+
+### Security
+
+- Hardened config-writing routes against batch command injection through model
+  aliases (`writeStartBanner` interpolates aliases into `echo [start] routes`
+  lines in `start-basalt.cmd`):
+  - `writeStartBanner` strips cmd.exe metacharacters (`%&|<>^"`) and newlines
+    from interpolated values, even if a hand-edited config file carries them.
+  - `/plugin-basalt/current/save` validates `alias` (`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+    and returns 400 before touching disk when it does not match.
+  - `/plugin-basalt/apply` now filters `settings` through the model-setting
+    allowlist instead of merging arbitrary keys (or `__proto__`), and never lets
+    `settings` override the catalog's `model` or `alias`.
+- `tests/check-route-hardening.mjs` exercises the real HTTP handlers on a temp
+  directory (no server restart) and pins these guarantees.
+
 ## 1.7.17 — 2026-12-20
 
 ### Fixed

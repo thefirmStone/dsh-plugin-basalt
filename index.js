@@ -372,6 +372,30 @@ async function writeConfigFile(cfg, doc) {
  * `cfg.startScript` must name the .cmd; missing key or unreadable file is a
  * silent no-op.
  */
+/** A model alias is interpolated into a batch `echo` line by writeStartBanner,
+ * so it may only be a plain identifier: no cmd metacharacters, no newlines. */
+const SAFE_ALIAS_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+export function isValidAlias(value) {
+  return typeof value === 'string' && SAFE_ALIAS_RE.test(value)
+}
+
+/** Keys a client may change in `basalt_config.json` (never `model`/`alias` via apply settings). */
+const MODEL_SETTING_KEYS = [
+  'max-context', 'kv', 'max-running', 'ple-io', 'resident-experts',
+  'drafter', 'spec', 'vram-reserve-mib', 'ram-reserve-mib',
+  'checkpoint-pool-mib', 'conversation-cache-mib',
+  'conversation-cache-disk-mib', 'vision', 'gpu',
+]
+
+/** Strip cmd.exe metacharacters and newlines before interpolating into an `echo` line. */
+function cleanEcho(value) {
+  return String(value ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/[%&|<>^"]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export async function writeStartBanner(cfg, doc) {
   if (!cfg?.startScript) return false
   const entry = doc && Array.isArray(doc.models) ? doc.models[0] : null
@@ -391,10 +415,10 @@ export async function writeStartBanner(cfg, doc) {
   const quant = quantTag ? ` (${quantTag.toUpperCase()})` : ''
   const port = (doc.server && Number.isFinite(doc.server.port)) ? doc.server.port : 8080
   const aliases = doc.models
-    .map((m) => m.alias || (m.model || '').split(/[\\/]/).pop() || '?')
+    .map((m) => cleanEcho(m.alias || (m.model || '').split(/[\\/]/).pop() || '?'))
     .join(', ')
   const modelLine =
-    `echo [start] model : ${modelFile}${quant} ${ctxK}, ${kv}`.replace(/\s+/g, ' ')
+    cleanEcho(`echo [start] model : ${modelFile}${quant} ${ctxK}, ${kv}`)
   const routesLine = `echo [start] routes : ${aliases}`
   const apiLine = `echo [start] API   : http://127.0.0.1:${port}/v1`
   const uiLine = `echo [start] UI    : http://127.0.0.1:${port}/`
@@ -1738,7 +1762,10 @@ export async function apply(ctx, rawConfig) {
               delete first[k]
             }
           }
-          for (const [k, v] of Object.entries(settings)) first[k] = v
+          const allowedSetting = new Set(MODEL_SETTING_KEYS)
+          for (const [k, v] of Object.entries(settings)) {
+            if (allowedSetting.has(k)) first[k] = v
+          }
           /* The engine refuses to start when two entries share one alias
            * ("--config: 'x' names two models: give each its own alias"), and
            * entries left over from earlier edits have done exactly that,
@@ -1899,12 +1926,7 @@ export async function apply(ctx, rawConfig) {
           const serverPatch = body.server && typeof body.server === 'object' ? body.server : null
           if (!patch && !serverPatch) return send({ error: 'settings object required' }, 400)
 
-          const ALLOWED = new Set([
-            'max-context', 'kv', 'max-running', 'ple-io', 'resident-experts',
-            'drafter', 'spec', 'vram-reserve-mib', 'ram-reserve-mib',
-            'checkpoint-pool-mib', 'conversation-cache-mib',
-            'conversation-cache-disk-mib', 'vision', 'gpu', 'alias',
-          ])
+          const ALLOWED = new Set([...MODEL_SETTING_KEYS, 'alias'])
           const doc = await readConfigFile(cfg)
           if (!Array.isArray(doc.models) || doc.models.length === 0) {
             return send({ error: 'the configuration has no models entry' }, 400)
@@ -1914,6 +1936,9 @@ export async function apply(ctx, rawConfig) {
           if (patch) {
             for (const [k, v] of Object.entries(patch)) {
               if (!ALLOWED.has(k)) continue
+              if (k === 'alias' && v !== null && !isValidAlias(v)) {
+                return send({ error: 'alias may only contain letters, digits, dot, underscore and hyphen' }, 400)
+              }
               if (v === null) { delete first[k]; changed.push(k); continue }
               first[k] = v
               changed.push(k)
