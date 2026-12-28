@@ -84,7 +84,6 @@ window.__ModuleLoader__.load({
         "weights": "Preparing weights",
         "gib": "loaded",
         "open": "Open Basalt monitor",
-        "openZh": "Open Chinese monitor",
         "error": "Live stream interrupted; reconnecting…",
         "aria": "Model loading progress",
         "slots": "Slots busy",
@@ -309,7 +308,6 @@ window.__ModuleLoader__.load({
         "weights": "正在准备权重",
         "gib": "已载入",
         "open": "打开 Basalt 监控页",
-        "openZh": "打开中文监控页",
         "error": "实时连接中断，正在重连…",
         "aria": "模型加载进度",
         "slots": "占用槽位",
@@ -1477,18 +1475,6 @@ window.__ModuleLoader__.load({
                 if (monitorUrl) window.open(monitorUrl, '_blank', 'noopener,noreferrer')
               },
             }, t('live', 'open')),
-            h('button', {
-              type: 'button',
-              style: S.button,
-              disabled: !monitorUrl,
-              onClick: () => {
-                /* The Chinese page is mounted by the plugin under Basalt's own
-                 * port (/zh/), next to the original monitor, not on the DSH
-                 * port. Fall back to the DSH-served copy if it is not mounted. */
-                if (monitorUrl) window.open(monitorUrl.replace(/\/+$/, '') + '/zh/', '_blank', 'noopener,noreferrer')
-                else window.open('/plugin-basalt/monitor', '_blank', 'noopener,noreferrer')
-              },
-            }, t('live', 'openZh')),
           ),
         ))
       }

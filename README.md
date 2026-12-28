@@ -26,10 +26,8 @@ Everything runs on this machine. No request leaves it.
   address are editable there too (default port 8080); saving restarts the server. A live state
   section streams Basalt's own `api/state/stream` through the Host, so model loading shows the real
   percent and GiB reported by the engine while it happens; a button opens Basalt's full monitor page,
-  and a second button opens a **Chinese-language monitor page** served by this
-  plugin. It is mounted under Basalt's own port at `http://127.0.0.1:8080/zh/`,
-  next to the original monitor, and reads Basalt's native state/log streams
-  directly (with the shared session API key) — no DSH-side route involved.
+  which now speaks Chinese natively (Basalt ships its own language selector), so no
+  plugin-side translation page is needed.
   The live section also lists the busy slots (state, tok/s, generated, context), queued requests and
   the last few completed requests, and a collapsible tail of Basalt's own log stream is proxied too.
   Model settings show the common fields first and hide the tuning knobs behind "Show advanced
@@ -165,26 +163,6 @@ npm run build      # rebuild client.js from ui/ + locale/*.json
 `check-client-build.mjs` fails when the committed `client.js` differs from a
 fresh build.
 
-### Mounting the Chinese monitor under Basalt's port
-
-Basalt serves its own port in-process from `serve/handler.py`, which has no `/zh`
-route and whose `/web/` route only serves flat css/js/png files. To make
-`http://127.0.0.1:8080/zh/` work, the mount writes `zh.html` and `zh-i18n.js`
-into Basalt's web directory and adds one guarded route to `handler.py`. The
-page mirrors Basalt's own `index.html` and loads the same `app.css`/`app.js`,
-so it is visually identical to the original monitor; `zh-i18n.js` translates
-the visible strings at runtime.
-
-```sh
-node scripts/mount-zh.mjs --app-dir E:/AISpace/basalt/app
-# restart Basalt afterwards — the handler is loaded at startup
-node scripts/mount-zh.mjs --app-dir E:/AISpace/basalt/app --unmount
-```
-
-Both operations are idempotent, keep a backup of the original `handler.py`, and
-restore it byte-for-byte on unmount. The test suite exercises this against a
-temporary fake tree, never the real install.
-
 ```sh
 node tests/check-banner.mjs     # the start-script banner follows the config
 node tests/check-models.mjs     # adapter metadata the registry validates
@@ -208,9 +186,6 @@ node tests/check-client-build.mjs   # client.js == fresh build of ui/ + locale/
 node tests/check-ui-render.mjs      # client.js renders (SSR) in en + zh
 node tests/check-stream-abort.mjs   # aborted streams end in a finish chunk, never throw
 node tests/check-route-hardening.mjs # write routes: allowlists and batch metacharacter safety
-node tests/check-monitor.mjs        # the DSH-side Chinese monitor page
-node tests/check-monitor-zh.mjs     # /zh/ mirrors the original page and translates its strings
-node tests/check-mount-zh.mjs       # the /zh/ mount is idempotent and reversible
 ```
 
 The live-server checks need a running server; the rest run offline. Each script

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.7.21 — 2026-12-28
+
+### Removed
+
+- The plugin-side Chinese monitor pages are gone: Basalt's original monitor now
+  ships its own language selector (including Chinese), so the plugin no longer
+  needs a translated copy.
+  - Removed the `/plugin-basalt/monitor` route and `monitor.html`.
+  - Removed the `/zh/` mount (`zh.html`, `zh-i18n.js`, `monitor-zh.html`,
+    `scripts/mount-zh.mjs`) and its tests.
+  - Removed the settings page's "Open Chinese monitor" button and the
+    `live.openZh` locale key; the remaining button opens Basalt's own monitor
+    page, which handles Chinese itself.
+
 ## 1.7.20 — 2026-12-28
 
 ### Fixed
