@@ -9,6 +9,7 @@
  */
 
 import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -81,6 +82,25 @@ export function checkAdapter(adapter) {
     throw new Error(`the Basalt adapter is missing ${missing.join(', ')}`)
   }
   return adapter
+}
+
+/**
+ * DSH 0.4 app-attribution: every provider HTTP request must carry the static
+ * public User-Agent from @deepseek-ai/dsh-llm/attribution. Resolved through the
+ * running DSH installation (never hard-coded here) so the version follows the
+ * host; when the package is unavailable (e.g. an offline unit test), send a
+ * neutral fallback rather than no header at all.
+ */
+export function attributionHeaders() {
+  try {
+    const hostDir = process.env.DSH_INSTALL_DIR
+      ? process.env.DSH_INSTALL_DIR.replaceAll('\\', '/').split('/node_modules/')[0]
+      : 'E:/DSH/resources/app.asar/dsh'
+    const hostRequire = createRequire(hostDir + '/package.json')
+    const mod = hostRequire('@deepseek-ai/dsh-llm')
+    if (mod && typeof mod.attributionHeaders === 'function') return mod.attributionHeaders()
+  } catch { /* fall through to the neutral identity */ }
+  return { 'user-agent': 'deepseek-harness/0.4.0-rc.1 (+https://github.com/deepseek-ai/deepseek-harness)' }
 }
 
 /** Map an HTTP status to the failure code the Harness routes on. */
@@ -384,15 +404,25 @@ function finishKindFor(stopReason, toolCallCount) {
 
 /** OpenAI usage fields to the Harness `TokenUsage` names the meter reads. */
 function toHarnessUsage(u) {
-  const inputTokens = Number(u.prompt_tokens ?? u.inputTokens ?? 0)
+  const promptTotal = Number(u.prompt_tokens ?? u.inputTokens ?? 0)
   const outputTokens = Number(u.completion_tokens ?? u.outputTokens ?? 0)
   const cached = u.prompt_tokens_details?.cached_tokens ?? u.cacheReadTokens
+  const cacheReadTokens = cached === undefined ? undefined : Number(cached)
+  /* DSH 0.4 TokenUsage counts are disjoint: inputTokens is uncached input only,
+   * prompt_tokens_details.cached_tokens is folded into prompt_tokens and must
+   * be subtracted back out. */
+  const inputTokens = cacheReadTokens === undefined
+    ? promptTotal
+    : Math.max(0, promptTotal - cacheReadTokens)
   const reasoning = u.completion_tokens_details?.reasoning_tokens ?? u.reasoningTokens
+  const totalTokens = Number.isFinite(Number(u.total_tokens))
+    ? Number(u.total_tokens)
+    : inputTokens + (cacheReadTokens ?? 0) + outputTokens
   return {
     inputTokens,
     outputTokens,
-    totalTokens: Number(u.total_tokens ?? inputTokens + outputTokens),
-    ...(cached === undefined ? {} : { cacheReadTokens: Number(cached) }),
+    totalTokens,
+    ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
     ...(reasoning === undefined ? {} : { reasoningTokens: Number(reasoning) }),
   }
 }
@@ -479,10 +509,12 @@ export class BasaltAdapter {
    * the image travels with the request rather than to a files endpoint.
    */
   imageRequestTarget(_provider, _model, image) {
+    const maxImageBytes = Math.max(1, Number(image.bytes) || 2097152)
     return {
-      width: image.width,
-      height: image.height,
-      maxBytes: image.bytes,
+      width: Number(image.width) || 2000,
+      height: Number(image.height) || 2000,
+      maxImageBytes,
+      imageTargetBytes: maxImageBytes,
     }
   }
 
@@ -676,6 +708,7 @@ export class BasaltAdapter {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'text/event-stream',
+          ...attributionHeaders(),
         },
         body: JSON.stringify(body),
         signal: controller.signal,

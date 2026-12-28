@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.7.19 — 2026-12-28
+
+### Changed
+
+- DSH 0.4 compatibility: `engines.dsh` widened to `>=0.4.0-rc.1 <0.5.0-0`.
+- Every provider HTTP request now carries DSH 0.4's public app-attribution
+  `User-Agent` (`attributionHeaders()` from `@deepseek-ai/dsh-llm`, resolved
+  from the running host installation).
+- `imageRequestTarget` returns `maxImageBytes` and `imageTargetBytes` required
+  by the 0.4 attachment pipeline.
+- `TokenUsage` follows 0.4's disjoint counting: cached tokens are subtracted
+  from `inputTokens` and reported separately as `cacheReadTokens`.
+- `tests/check-dsh-040.mjs` pins these contracts.
+
 ## 1.7.18 — 2026-12-24
 
 ### Security

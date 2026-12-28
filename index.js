@@ -22,7 +22,7 @@ import { discoverInstall } from './discovery.js'
 import { CATALOG, fit, kvGiB, recommendSettings, renderPlan, rankModels } from './catalog.js'
 import { withScores, scoresLine, SPEED_SOURCE } from './scores.js'
 import { speedTable } from './community.js'
-import { BasaltAdapter, checkAdapter } from './provider.js'
+import { BasaltAdapter, checkAdapter, attributionHeaders } from './provider.js'
 
 export const name = 'dsh-plugin-basalt'
 
@@ -125,7 +125,7 @@ async function request(cfg, path, { method = 'GET', body, timeoutMs } = {}) {
     const init = {
       method,
       signal: controller.signal,
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', ...attributionHeaders() },
     }
     if (body !== undefined) {
       init.headers['Content-Type'] = 'application/json'
