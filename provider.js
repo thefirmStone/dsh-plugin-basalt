@@ -431,9 +431,10 @@ function toHarnessUsage(u) {
  * The adapter: one provider route, speaking OpenAI chat to Basalt.
  */
 export class BasaltAdapter {
-  constructor({ endpoint, requestTimeoutMs, model, contextWindow, attachmentsDir, capacities, route }) {
+  constructor({ endpoint, requestTimeoutMs, model, contextWindow, attachmentsDir, capacities, route, apiKey }) {
     this.endpoint = endpoint
     this.requestTimeoutMs = requestTimeoutMs
+    this.apiKey = typeof apiKey === 'string' ? apiKey.trim() : ''
     /* `route` is a resolver the plugin supplies so the model name and each
      * alias's capacity are read fresh on every use. The constructor values are
      * only a seed: they are what the config said at registration, and a config
@@ -454,6 +455,11 @@ export class BasaltAdapter {
       ? contextWindow
       : undefined
     this.ProviderName = 'Basalt'
+  }
+
+  /** Bearer auth when the server was started with --api-key; empty otherwise. */
+  authHeaders() {
+    return this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}
   }
 
   /**
@@ -522,7 +528,7 @@ export class BasaltAdapter {
     /* Ask the running server what it serves, so the selector matches reality. */
     try {
       const res = await fetch(`${this.endpoint}/v1/models`, {
-        headers: { Accept: 'application/json' },
+        headers: { Accept: 'application/json', ...attributionHeaders(), ...this.authHeaders() },
         signal: AbortSignal.timeout(8000),
       })
       if (res.ok) {
@@ -574,7 +580,7 @@ export class BasaltAdapter {
     let modalities
     try {
       const res = await fetch(`${this.endpoint}/v1/status`, {
-        headers: { Accept: 'application/json' },
+        headers: { Accept: 'application/json', ...attributionHeaders(), ...this.authHeaders() },
         signal: callSignal(signal, 5000),
       })
       if (res.ok) {
@@ -626,7 +632,7 @@ export class BasaltAdapter {
     if (this._props && now - this._propsAt < 15000) return this._props
     try {
       const res = await fetch(`${this.endpoint}/props`, {
-        headers: { Accept: 'application/json' },
+        headers: { Accept: 'application/json', ...attributionHeaders(), ...this.authHeaders() },
         signal: callSignal(signal, 4000),
       })
       if (res.ok) {
@@ -708,6 +714,7 @@ export class BasaltAdapter {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'text/event-stream',
+          ...this.authHeaders(),
           ...attributionHeaders(),
         },
         body: JSON.stringify(body),

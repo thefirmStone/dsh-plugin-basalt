@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.7.20 — 2026-12-28
+
+### Fixed
+
+- The live status and log views stopped updating (HTTP 401) when the Basalt
+  server ran with `--api-key`: the SSE proxy routes
+  (`/plugin-basalt/state-stream`, `/plugin-basalt/logs-stream`) now send the
+  configured `Authorization: Bearer` header, and omit it entirely when no key
+  is set. Both keyed and unkeyed servers work.
+- An upstream 401 now reaches the settings page as an actionable message
+  pointing at the row's `apiKey` instead of a bare `HTTP 401`.
+- `apiKey` is trimmed and non-strings are treated as unset, so a pasted key
+  with trailing whitespace works and an absent key never becomes
+  `Bearer undefined`.
+- The non-stream provider requests (model listing, model resolution, `/props`)
+  now also carry the DSH 0.4 attribution `User-Agent`, as the adapter contract
+  requires.
+- `tests/check-apikey.mjs` pins both the keyed and unkeyed wire requests for
+  the SSE proxies and the adapter.
+
 ## 1.7.19 — 2026-12-28
 
 ### Changed

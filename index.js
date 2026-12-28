@@ -29,6 +29,9 @@ export const name = 'dsh-plugin-basalt'
 /** Defaults; every value is overridable from the bundle row's `config`. */
 const DEFAULTS = {
   endpoint: 'http://127.0.0.1:8080',
+  /* Bearer token for a Basalt server started with --api-key. Empty by default;
+   * configure it on the bundle row when the server listens on 0.0.0.0. */
+  apiKey: '',
   /* No built-in paths: where the config file and the start script live is a
    * property of the machine, not of this plugin. An `E:\...` default would
    * point every other install at a disk that does not exist, and the failure
@@ -68,6 +71,11 @@ function normalizeConfig(raw) {
    * typo) falls back to the windowed default rather than silently doing
    * nothing on start. */
   cfg.startMode = cfg.startMode === 'silent' ? 'silent' : 'window'
+  /* Bearer token for a server started with --api-key. Trim surrounding
+   * whitespace (a YAML block scalar or a copy-pasted line usually adds it) and
+   * treat any non-string as unset, so an absent key never turns into an
+   * `Authorization: Bearer undefined` header. */
+  cfg.apiKey = typeof cfg.apiKey === 'string' ? cfg.apiKey.trim() : ''
   return cfg
 }
 
@@ -125,7 +133,11 @@ async function request(cfg, path, { method = 'GET', body, timeoutMs } = {}) {
     const init = {
       method,
       signal: controller.signal,
-      headers: { Accept: 'application/json', ...attributionHeaders() },
+      headers: {
+        Accept: 'application/json',
+        ...(cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {}),
+        ...attributionHeaders(),
+      },
     }
     if (body !== undefined) {
       init.headers['Content-Type'] = 'application/json'
@@ -1522,7 +1534,11 @@ export async function apply(ctx, rawConfig) {
           try {
             const upstream = await fetch(`${cfg.endpoint}${upstreamPath}`, {
               signal: ac.signal,
-              headers: { Accept: 'text/event-stream' },
+              headers: {
+                Accept: 'text/event-stream',
+                ...(cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {}),
+                ...attributionHeaders(),
+              },
             })
             if (!upstream.ok || !upstream.body) {
               res.writeHead(200, {
@@ -1530,7 +1546,12 @@ export async function apply(ctx, rawConfig) {
                 'Cache-Control': 'no-cache, no-transform',
                 Connection: 'keep-alive',
               })
-              res.write(`event: plugin-error\ndata: ${JSON.stringify({ status: upstream.status })}\n\n`)
+              res.write(`event: plugin-error\ndata: ${JSON.stringify({
+              status: upstream.status,
+              ...(upstream.status === 401
+                ? { error: 'Basalt rejected the request (HTTP 401) — set apiKey on the plugin row if the server runs with --api-key' }
+                : {}),
+            })}\n\n`)
               res.end()
               return
             }
@@ -2162,6 +2183,7 @@ export async function apply(ctx, rawConfig) {
           const adapter = checkAdapter(new BasaltAdapter({
             endpoint: cfg.endpoint,
             requestTimeoutMs: cfg.requestTimeoutMs,
+            apiKey: cfg.apiKey,
             route: () => routeInfo(cfg),
             model: seed.name,
             contextWindow: seed.contextWindow ?? (Number(cfg.contextWindow) > 0 ? Number(cfg.contextWindow) : undefined),

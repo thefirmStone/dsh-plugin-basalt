@@ -81,6 +81,7 @@ always wins over discovery.
 | Key | Default | Meaning |
 |---|---|---|
 | `endpoint` | `http://127.0.0.1:8080` | Base URL of the Basalt server. If the server's listen port is changed from the settings page, update this too (it is read at DSH start). |
+| `apiKey` | *(empty)* | Bearer token when the Basalt server is started with `--api-key`. Leave empty for an unkeyed server. Every plugin request (status, logs, model listing, chat) sends it only when set; the key stays in your DSH profile, never in the plugin. |
 | `configPath` | *(auto-detected)* | The `basalt_config.json` this plugin reads and writes. Needed for `basalt_config` and for advertising aliases while the server is down. |
 | `startScript` | *(auto-detected)* | The `.cmd` that launches the server. Needed for `basalt_control start` and for `autoStart`. |
 | `requestTimeoutMs` | `600000` | Per-request timeout. |

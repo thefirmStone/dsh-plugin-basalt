@@ -75,6 +75,7 @@ dsh plugin add github:OWNER/dsh-plugin-basalt
 | 键 | 默认值 | 含义 |
 |---|---|---|
 | `endpoint` | `http://127.0.0.1:8080` | Basalt 服务的基础 URL。若在设置页改了服务监听端口，这里也要同步更新（它在 DSH 启动时读取）。 |
+| `apiKey` | *（空）* | 以 `--api-key` 启动的 Basalt 服务所需的 Bearer 令牌；无密钥的服务留空即可。插件发出的每个请求（状态、日志、模型列表、对话）只在配置了密钥时才带上它；密钥保存在你的 DSH profile 里，不写入插件。 |
 | `configPath` | *（自动探测）* | 本插件读写的 `basalt_config.json`。`basalt_config` 工具与服务停机时播报别名都需要它。 |
 | `startScript` | *（自动探测）* | 启动服务的 `.cmd` 脚本。`basalt_control start` 与 `autoStart` 需要它。 |
 | `requestTimeoutMs` | `600000` | 单请求超时。 |
