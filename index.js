@@ -880,6 +880,13 @@ function renderStatus(r) {
   lines.push(`  model      ${r.model ?? '?'}  (${r.quant ?? '?'} weights, kv=${r.kv ?? '?'})`)
   lines.push(`  state      ${r.loaded ? 'loaded' : r.loading ? 'loading' : 'unloaded'}` +
     (r.uptimeSeconds != null ? `, up ${fmtUptime(r.uptimeSeconds)}` : ''))
+  /* /health is open even on a keyed server, so a refused data route (401)
+   * would otherwise leave a plausible-looking "unloaded" line with no reason. */
+  if (r.statusError) lines.push(`  status     ${r.statusError}`)
+  if (r.metricsError) lines.push(`  metrics    ${r.metricsError}`)
+  if (/\(401\)/.test(`${r.statusError || ''} ${r.metricsError || ''}`)) {
+    lines.push('  hint       the server requires an API key: set apiKey on this plugin\'s row in the profile patch')
+  }
   if (r.context) {
     lines.push(`  context    ${r.context} tokens` +
       (r.elasticKvCeiling && r.elasticKvCeiling !== r.context

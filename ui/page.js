@@ -737,7 +737,7 @@
                 style: { ...S.error, marginTop: '6px' },
                 role: 'alert',
                 'aria-live': 'assertive',
-              }, t('live', 'error'))
+              }, liveError === 'reconnecting' ? t('live', 'error') : liveError)
             : null,
           h('div', { style: { display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' } },
             h('button', {
@@ -768,7 +768,8 @@
             h('span', { style: { ...S.note, fontSize: '11px' } },
               `${lines.length} · ${warnings} ${t('live', 'logsWarn')}`),
             logError
-              ? h('span', { style: { ...S.error, fontSize: '11px' }, role: 'status' }, t('live', 'error'))
+              ? h('span', { style: { ...S.error, fontSize: '11px' }, role: 'status' },
+                  logError === 'reconnecting' ? t('live', 'error') : logError)
               : null,
           ),
           showLogs
@@ -855,6 +856,17 @@
             ),
           ),
         ))
+
+        /* The server answered /health but refused a data route (typically a
+         * missing apiKey on a keyed server): say so instead of showing a
+         * plausible-looking "unloaded" card. */
+        if (snap.statusError) {
+          blocks.push(h('div', {
+            key: 'statusErr',
+            style: { ...S.error, fontSize: '11px', wordBreak: 'break-word' },
+            role: 'status',
+          }, snap.statusError))
+        }
 
         if (experts && experts.sampled > 0) {
           const vramPct = (100 * experts.vram) / experts.sampled

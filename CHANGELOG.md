@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.23 — 2026-12-28
+
+### Fixed
+
+- A keyed Basalt server with no `apiKey` on the plugin row now reports the 401
+  instead of looking merely "unloaded": `basalt_status` shows the refused data
+  route and a hint to set `apiKey`, and the settings page shows the actual
+  stream error text (it used to render only the generic "reconnecting" line)
+  plus `statusError` on the status card.
+- `tests/check-apikey-server.mjs`: runs the plugin's `request()`, SSE proxies,
+  snapshot, `basalt_status` and provider adapter against a real fake HTTP
+  server in four combinations (keyed/unkeyed server × key/no key configured).
+
 ## 1.7.22 — 2026-12-28
 
 ### Added
