@@ -527,7 +527,14 @@
       const liveLoad = live && live.load ? live.load : null
       const livePercent = liveLoad && Number.isFinite(liveLoad.percent) ? liveLoad.percent : null
       const liveGiB = liveLoad && Number.isFinite(liveLoad.gib) ? liveLoad.gib : null
-      const monitorUrl = snap && snap.endpoint ? snap.endpoint.replace(/\/+$/, '') + '/' : null
+      /* Opening Basalt's own monitor: when the row has an apiKey, carry it in
+       * the URL fragment (never sent to the server). The monitor page's small
+       * prefill script seeds its own sessionStorage from it, so the lock screen
+       * does not ask for the key again. */
+      const monitorUrl = snap && snap.endpoint
+        ? snap.endpoint.replace(/\/+$/, '') + '/'
+          + (snap.apiKey ? '#basalt-key=' + encodeURIComponent(snap.apiKey) : '')
+        : null
       const liveStateLabel = (s) => {
         const known = { loading: 'loading', loaded: 'loaded', idle: 'idle', generating: 'generating', reading: 'reading', unloaded: 'unloaded', starting: 'starting' }
         return s && known[s] ? t('live', known[s]) : (s || '—')

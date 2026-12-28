@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.7.22 — 2026-12-28
+
+### Added
+
+- Opening Basalt's own monitor from the settings page now pre-fills the
+  configured `apiKey`. The button appends `#basalt-key=...` — a URL fragment,
+  never sent to the server or written to a log — and the plugin installs a
+  small script into the monitor's `serve/web/index.html` that seeds Basalt's
+  `sessionStorage['basalt.key']` before the page loads and then drops the
+  fragment. The page unlocks without the key prompt; an unkeyed server is
+  unchanged.
+- The prefill script is installed idempotently on load when `apiKey` is set
+  (and can be removed again with `removeMonitorKeyPrefill`). It contains no
+  secret of its own.
+- `tests/check-monitor-key.mjs` covers the patch (install, idempotence,
+  removal, no secret in the file), the fragment script in a DOM, the snapshot
+  field and the settings-page URL.
+
 ## 1.7.21 — 2026-12-28
 
 ### Removed

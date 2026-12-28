@@ -464,6 +464,71 @@ export async function writeStartBanner(cfg, doc) {
   return false
 }
 
+/* ------------------------------------------------------------------ */
+/* Basalt's own monitor: pre-fill its API key from the URL fragment    */
+/* ------------------------------------------------------------------ */
+
+/* The monitor keeps the key it was given in sessionStorage on Basalt's own
+ * origin. A page served by DSH cannot write another origin's storage, so the
+ * plugin installs this small script into the monitor's index.html instead:
+ * it takes the key from the URL fragment (fragments never reach the server or
+ * a log), seeds that storage before the app loads, and drops the fragment from
+ * the address bar. The installed script carries no secret of its own. */
+const MONITOR_KEY_MARK = '<!-- dsh-plugin-basalt:monitor-key-prefill -->'
+const MONITOR_KEY_SCRIPT = '<script>(function(){try{var m=/[#&]basalt-key=([^&]+)/.exec(location.hash);if(!m)return;var k=decodeURIComponent(m[1]);if(k)sessionStorage.setItem(\'basalt.key\',k);history.replaceState(null,\'\',location.pathname+location.search)}catch(_){}})();</script>'
+
+/** The directory that holds the Basalt app (its config file lives there). */
+export function basaltAppDir(cfg) {
+  if (typeof cfg?.configPath === 'string' && cfg.configPath.trim()) return dirname(cfg.configPath)
+  if (typeof cfg?.startScript === 'string' && cfg.startScript.trim()) return dirname(cfg.startScript)
+  return null
+}
+
+/**
+ * Install the monitor key-prefill into `<appDir>/serve/web/index.html`.
+ * Idempotent; returns true when the file was changed, false when the script is
+ * already there or the install does not look like a Basalt app.
+ */
+export async function ensureMonitorKeyPrefill(cfg) {
+  const appDir = basaltAppDir(cfg)
+  if (!appDir) return false
+  const file = join(appDir, 'serve', 'web', 'index.html')
+  let html
+  try {
+    html = await readFile(file, 'utf8')
+  } catch {
+    return false
+  }
+  if (html.includes(MONITOR_KEY_MARK)) return false
+  const head = /<head[^>]*>/i.exec(html)
+  if (!head) return false
+  const at = head.index + head[0].length
+  await writeFile(file, html.slice(0, at) + '\n' + MONITOR_KEY_MARK + MONITOR_KEY_SCRIPT + html.slice(at), 'utf8')
+  return true
+}
+
+/** Remove the monitor key-prefill again, leaving the rest of the page intact. */
+export async function removeMonitorKeyPrefill(cfg) {
+  const appDir = basaltAppDir(cfg)
+  if (!appDir) return false
+  const file = join(appDir, 'serve', 'web', 'index.html')
+  let html
+  try {
+    html = await readFile(file, 'utf8')
+  } catch {
+    return false
+  }
+  const markerAt = html.indexOf(MONITOR_KEY_MARK)
+  if (markerAt < 0) return false
+  const scriptAt = html.indexOf(MONITOR_KEY_SCRIPT, markerAt)
+  if (scriptAt < 0) return false
+  let start = markerAt
+  if (html[start - 1] === '\n') start -= 1
+  const next = html.slice(0, start) + html.slice(scriptAt + MONITOR_KEY_SCRIPT.length)
+  await writeFile(file, next, 'utf8')
+  return true
+}
+
 /**
  * Where a catalog pack's weights would sit on disk.
  *
@@ -915,6 +980,19 @@ async function resolveInstall(ctx, cfg) {
 export async function apply(ctx, rawConfig) {
   const cfg = normalizeConfig(rawConfig)
   await resolveInstall(ctx, cfg)
+  /* Opening Basalt's own monitor from the settings page passes the configured
+   * key in the URL fragment; the page needs the small prefill script to read
+   * it (see ensureMonitorKeyPrefill). Installed on load, idempotent, and only
+   * when a key is configured — the fragment is never sent to the server. */
+  if (cfg.apiKey) {
+    try {
+      if (await ensureMonitorKeyPrefill(cfg)) {
+        ctx.logger?.info?.('basalt: installed the monitor key prefill in the Basalt app')
+      }
+    } catch (err) {
+      ctx.logger?.warn?.(`basalt: monitor key prefill not installed: ${err.message}`)
+    }
+  }
   const disposers = []
   ctx.effect(() => {
     return () => {
@@ -1501,6 +1579,11 @@ export async function apply(ctx, rawConfig) {
            * without opening the settings section. A row config, read here. */
           report.startMode = cfg.startMode
           report.startLogPath = cfg.startMode === 'silent' ? startLogPath(cfg) : ''
+          /* The settings page appends this to the monitor URL as a fragment so
+           * Basalt's own page can unlock itself (the fragment is not sent to
+           * the server). The snapshot already belongs to the authenticated
+           * DSH session and is served with no-store. */
+          report.apiKey = cfg.apiKey
           res.writeHead(200, {
             'Content-Type': 'application/json; charset=utf-8',
             'Cache-Control': 'no-store',
@@ -1508,7 +1591,7 @@ export async function apply(ctx, rawConfig) {
           res.end(JSON.stringify(report))
         } catch (err) {
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
-          res.end(JSON.stringify({ reachable: false, endpoint: cfg.endpoint, error: err.message }))
+          res.end(JSON.stringify({ reachable: false, endpoint: cfg.endpoint, error: err.message, apiKey: cfg.apiKey }))
         }
       },
     }), 'basalt: snapshot route')
